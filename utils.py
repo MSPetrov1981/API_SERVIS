@@ -1,17 +1,17 @@
 import io
+import os
 import pandas as pd
 import matplotlib
 matplotlib.use("Agg")  # Используем бэкенд, не требующий GUI
 import matplotlib.pyplot as plt
-import seaborn as sns
 import numpy as np
-import os
-from matplotlib import cm
 from matplotlib.ticker import FuncFormatter
+
 
 def allowed_file(filename):
     return "." in filename and \
            filename.rsplit(".", 1)[1].lower() in {"csv", "xlsx", "xls"}
+
 
 def read_file(file_data, filename):
     extension = filename.rsplit(".", 1)[1].lower()
@@ -21,10 +21,11 @@ def read_file(file_data, filename):
         elif extension == "xlsx":
             return pd.read_excel(io.BytesIO(file_data), engine="openpyxl")
         elif extension == "xls":
-            return pd.read_excel(io.BytesIO(file_data),engine="xlrd")
+            return pd.read_excel(io.BytesIO(file_data), engine="xlrd")
     except Exception as e:
         raise ValueError(f"Ошибка при чтении файла {filename}: {str(e)}")
     
+
 def read_file_from_response(response, filename):
     """Чтение файла из ответа API"""
     extension = filename.split(".")[-1].lower()
@@ -38,6 +39,7 @@ def read_file_from_response(response, filename):
     else:
         raise ValueError("Неподдерживаемый формат файла")
 
+
 def calculate_stats(df):
     numeric_df = df.select_dtypes(include=["number"])
     stats = {
@@ -46,6 +48,7 @@ def calculate_stats(df):
         "correlation": numeric_df.corr().to_dict()
     }
     return stats
+
 
 def clean_dataframe(df):
     # Сохраняем исходное количество строк
@@ -65,10 +68,9 @@ def clean_dataframe(df):
         else:
             mode_result = df_cleaned[column].mode()
             if not mode_result.empty:
-                df_cleaned[column]=df_cleaned[column].fillna(mode_result[0])
+                df_cleaned[column] = df_cleaned[column].fillna(mode_result[0])
             else:
-                df_cleaned[column]=df_cleaned[column].fillna("Unknow")
-           # df_cleaned[column] = df_cleaned[column].fillna(df_cleaned[column].mode()[0] if not df_cleaned[column].mode().empty else "Unknown")
+                df_cleaned[column] = df_cleaned[column].fillna("Unknow")
     
     # Считаем пропущенные значения после заполнения
     missing_after = df_cleaned.isnull().sum().to_dict()
@@ -93,6 +95,7 @@ def clean_dataframe(df):
     
     return df_cleaned, stats
 
+
 def format_large_number(x, pos):
     """Форматирование больших чисел для подписей на графиках"""
     if x >= 1e6:
@@ -110,7 +113,8 @@ def create_plot(df, x_column, y_column, plot_type="histogram"):
     if plot_type == "histogram":
         if not y_column:
             raise ValueError("Для гистограммы необходимо указать столбец с значениями")
-        counts, bins, patches = plt.hist(df[y_column].dropna(), bins=30, edgecolor='black', alpha=0.7)
+        counts, bins, patches = plt.hist(df[y_column].dropna(), bins=30, 
+                                        edgecolor='black', alpha=0.7)
         plt.title(f"Гистограмма: {y_column}", fontsize=14, fontweight='bold')
         plt.xlabel(y_column, fontsize=12)
         plt.ylabel("Частота", fontsize=12)
@@ -133,7 +137,8 @@ def create_plot(df, x_column, y_column, plot_type="histogram"):
         
         # Добавляем подписи для выбросов и квартилей
         stats = df[y_column].describe()
-        plt.text(0.7, 0.9, f"Медиана: {stats['50%']:.2f}", transform=plt.gca().transAxes, 
+        plt.text(0.7, 0.9, f"Медиана: {stats['50%']:.2f}", 
+                transform=plt.gca().transAxes, 
                 bbox=dict(boxstyle="round", facecolor="wheat", alpha=0.5))
         
         plt.grid(True, alpha=0.3)
@@ -142,14 +147,16 @@ def create_plot(df, x_column, y_column, plot_type="histogram"):
         if not x_column or not y_column:
             raise ValueError("Для точечной диаграммы необходимо указать оба столбца: X и Y")
         scatter = plt.scatter(df[x_column], df[y_column], alpha=0.6, s=50)
-        plt.title(f"Точечная диаграмма: {x_column} vs {y_column}", fontsize=14, fontweight='bold')
+        plt.title(f"Точечная диаграмма: {x_column} vs {y_column}", 
+                 fontsize=14, fontweight='bold')
         plt.xlabel(x_column, fontsize=12)
         plt.ylabel(y_column, fontsize=12)
         
         # Добавляем линию тренда
         z = np.polyfit(df[x_column], df[y_column], 1)
         p = np.poly1d(z)
-        plt.plot(df[x_column], p(df[x_column]), "r--", alpha=0.8, label="Линия тренда")
+        plt.plot(df[x_column], p(df[x_column]), "r--", alpha=0.8, 
+                label="Линия тренда")
         plt.legend()
         
         plt.grid(True, alpha=0.3)
@@ -157,8 +164,10 @@ def create_plot(df, x_column, y_column, plot_type="histogram"):
     elif plot_type == "line":
         if not x_column or not y_column:
             raise ValueError("Для линейного графика необходимо указать оба столбца: X и Y")
-        plt.plot(df[x_column], df[y_column], marker='o', linestyle='-', linewidth=2, markersize=4)
-        plt.title(f"Линейный график: {x_column} vs {y_column}", fontsize=14, fontweight='bold')
+        plt.plot(df[x_column], df[y_column], marker='o', linestyle='-', 
+                linewidth=2, markersize=4)
+        plt.title(f"Линейный график: {x_column} vs {y_column}", 
+                 fontsize=14, fontweight='bold')
         plt.xlabel(x_column, fontsize=12)
         plt.ylabel(y_column, fontsize=12)
         
@@ -166,7 +175,7 @@ def create_plot(df, x_column, y_column, plot_type="histogram"):
         for i, (x, y) in enumerate(zip(df[x_column], df[y_column])):
             if i % max(1, len(df) // 10) == 0:  # Подписываем каждую 10-ю точку
                 plt.annotate(f'{y:.1f}', (x, y), textcoords="offset points", 
-                            xytext=(0,10), ha='center', fontsize=8)
+                            xytext=(0, 10), ha='center', fontsize=8)
         
         plt.grid(True, alpha=0.3)
         
@@ -174,7 +183,8 @@ def create_plot(df, x_column, y_column, plot_type="histogram"):
         if not x_column or not y_column:
             raise ValueError("Для зоны заполнения необходимо указать оба столбца: X и Y")
         plt.fill_between(df[x_column], df[y_column], alpha=0.5)
-        plt.title(f"Зона заполнения: {x_column} vs {y_column}", fontsize=14, fontweight='bold')
+        plt.title(f"Зона заполнения: {x_column} vs {y_column}", 
+                 fontsize=14, fontweight='bold')
         plt.xlabel(x_column, fontsize=12)
         plt.ylabel(y_column, fontsize=12)
         plt.grid(True, alpha=0.3)
@@ -183,7 +193,8 @@ def create_plot(df, x_column, y_column, plot_type="histogram"):
         if not y_column:
             raise ValueError("Для круговой диаграммы необходимо указать столбец с значениями")
         value_counts = df[y_column].value_counts().head(8)  # Ограничиваем до 8 категорий
-        wedges, texts, autotexts = plt.pie(value_counts.values, labels=value_counts.index, 
+        wedges, texts, autotexts = plt.pie(value_counts.values, 
+                                          labels=value_counts.index, 
                                           autopct="%1.1f%%", startangle=90)
         plt.title(f"Круговая диаграмма: {y_column}", fontsize=14, fontweight='bold')
         
@@ -200,7 +211,8 @@ def create_plot(df, x_column, y_column, plot_type="histogram"):
         if not x_column or not y_column:
             raise ValueError("Для столбчатой диаграммы необходимо указать оба столбца: X и Y")
         bars = plt.bar(df[x_column], df[y_column], alpha=0.7, edgecolor='black')
-        plt.title(f"Столбчатая диаграмма: {x_column} vs {y_column}", fontsize=14, fontweight='bold')
+        plt.title(f"Столбчатая диаграмма: {x_column} vs {y_column}", 
+                 fontsize=14, fontweight='bold')
         plt.xlabel(x_column, fontsize=12)
         plt.ylabel(y_column, fontsize=12)
         
@@ -217,14 +229,16 @@ def create_plot(df, x_column, y_column, plot_type="histogram"):
         if not x_column or not y_column:
             raise ValueError("Для горизонтальной столбчатой диаграммы необходимо указать оба столбца: X и Y")
         bars = plt.barh(df[x_column], df[y_column], alpha=0.7, edgecolor='black')
-        plt.title(f"Горизонтальная столбчатая диаграмма: {x_column} vs {y_column}", fontsize=14, fontweight='bold')
+        plt.title(f"Горизонтальная столбчатая диаграмма: {x_column} vs {y_column}", 
+                 fontsize=14, fontweight='bold')
         plt.xlabel(y_column, fontsize=12)
         plt.ylabel(x_column, fontsize=12)
         
         # Добавляем подписи значений на столбцы
         for bar in bars:
             width = bar.get_width()
-            plt.text(width + max(df[y_column])*0.01, bar.get_y() + bar.get_height()/2.,
+            plt.text(width + max(df[y_column])*0.01, 
+                    bar.get_y() + bar.get_height()/2.,
                     f'{width:.1f}', ha='left', va='center', fontsize=9)
         
         plt.grid(True, alpha=0.3)
@@ -313,6 +327,7 @@ def create_plot(df, x_column, y_column, plot_type="histogram"):
     plt.close()
     
     return plot_path
+
 
 def create_multiple_plots(df, plots_config):
     """Создание нескольких графиков и возвращение путей к файлам"""

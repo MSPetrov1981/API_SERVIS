@@ -1,10 +1,10 @@
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
-from api_client import get_stats_api, get_plot_api, get_plots_api
-from error_handling import show_error, show_info
+from tkinter import ttk
+from api_client import get_stats_api, get_plot_api
+from error_handling import show_error
 from PIL import Image, ImageTk
 import tempfile
-import requests
+
 
 class PlotTab:
     def __init__(self, notebook, load_files_callback):
@@ -39,7 +39,8 @@ class PlotTab:
         ttk.Label(self.frame, text="Выберите файл для построения графиков:").pack(pady=5)
         
         self.plot_file_var = tk.StringVar()
-        self.plot_file_combo = ttk.Combobox(self.frame, textvariable=self.plot_file_var, state="readonly")
+        self.plot_file_combo = ttk.Combobox(self.frame, textvariable=self.plot_file_var, 
+                                           state="readonly")
         self.plot_file_combo.pack(pady=5)
         self.plot_file_combo.bind("<<ComboboxSelected>>", self.on_plot_file_selected)
         
@@ -50,13 +51,15 @@ class PlotTab:
         # Выбор оси X
         ttk.Label(axes_frame, text="Ось X:").grid(row=0, column=0, padx=5, sticky="w")
         self.x_axis_var = tk.StringVar()
-        self.x_axis_combo = ttk.Combobox(axes_frame, textvariable=self.x_axis_var, state="readonly", width=20)
+        self.x_axis_combo = ttk.Combobox(axes_frame, textvariable=self.x_axis_var, 
+                                        state="readonly", width=20)
         self.x_axis_combo.grid(row=0, column=1, padx=5)
         
         # Выбор оси Y
         ttk.Label(axes_frame, text="Ось Y:").grid(row=0, column=2, padx=5, sticky="w")
         self.y_axis_var = tk.StringVar()
-        self.y_axis_combo = ttk.Combobox(axes_frame, textvariable=self.y_axis_var, state="readonly", width=20)
+        self.y_axis_combo = ttk.Combobox(axes_frame, textvariable=self.y_axis_var, 
+                                        state="readonly", width=20)
         self.y_axis_combo.grid(row=0, column=3, padx=5)
         
         # Выбор типа графика
@@ -69,7 +72,8 @@ class PlotTab:
         self.plot_type_combo.bind("<<ComboboxSelected>>", self.on_plot_type_selected)
         
         # Информация о требованиях к данным
-        self.requirements_label = ttk.Label(self.frame, text="Для гистограммы требуется 1 числовой столбец для оси Y", 
+        self.requirements_label = ttk.Label(self.frame, 
+                                           text="Для гистограммы требуется 1 числовой столбец для оси Y", 
                                            foreground="blue", wraplength=400)
         self.requirements_label.pack(pady=5)
         
@@ -77,7 +81,8 @@ class PlotTab:
         buttons_frame = ttk.Frame(self.frame)
         buttons_frame.pack(pady=5)
         
-        ttk.Button(buttons_frame, text="Построить график", command=self.generate_single_plot).pack(side="left", padx=5)
+        ttk.Button(buttons_frame, text="Построить график", 
+                  command=self.generate_single_plot).pack(side="left", padx=5)
         
         # Область для отображения графиков
         self.plots_frame = ttk.Frame(self.frame)
@@ -88,8 +93,10 @@ class PlotTab:
         
         # Полоса прокрутки для области графиков
         self.plots_canvas = tk.Canvas(self.plots_frame, width=1200, height=900)
-        self.plots_v_scrollbar = ttk.Scrollbar(self.plots_frame, orient="vertical", command=self.plots_canvas.yview)
-        self.plots_h_scrollbar = ttk.Scrollbar(self.plots_frame, orient="horizontal", command=self.plots_canvas.xview)
+        self.plots_v_scrollbar = ttk.Scrollbar(self.plots_frame, orient="vertical", 
+                                              command=self.plots_canvas.yview)
+        self.plots_h_scrollbar = ttk.Scrollbar(self.plots_frame, orient="horizontal", 
+                                              command=self.plots_canvas.xview)
         self.plots_scrollable_frame = ttk.Frame(self.plots_canvas)
         
         self.plots_scrollable_frame.bind(
@@ -98,7 +105,8 @@ class PlotTab:
         )
         
         self.plots_canvas.create_window((0, 0), window=self.plots_scrollable_frame, anchor="nw")
-        self.plots_canvas.configure(yscrollcommand=self.plots_v_scrollbar.set, xscrollcommand=self.plots_h_scrollbar.set)
+        self.plots_canvas.configure(yscrollcommand=self.plots_v_scrollbar.set, 
+                                   xscrollcommand=self.plots_h_scrollbar.set)
         
         self.plots_canvas.pack(side="left", fill="both", expand=True)
         self.plots_v_scrollbar.pack(side="right", fill="y")
@@ -326,19 +334,25 @@ class PlotTab:
                         if y_column:
                             title += f", Y={y_column}"
                         
-                        title_label = ttk.Label(self.plots_scrollable_frame, text=title, font=("Arial", 12, "bold"))
+                        title_label = ttk.Label(self.plots_scrollable_frame, 
+                                               text=title, 
+                                               font=("Arial", 12, "bold"))
                         title_label.pack(pady=10)
                         
                         # Создаем фрейм для изображения с полосами прокрутки
-                        img_frame = ttk.Frame(self.plots_scrollable_frame, width=1000, height=800)
+                        img_frame = ttk.Frame(self.plots_scrollable_frame, 
+                                             width=1000, height=800)
                         img_frame.pack(fill="both", expand=True, pady=10)
                         
                         # Создаем Canvas для изображения с полосами прокрутки
                         img_canvas = tk.Canvas(img_frame, width=1000, height=600)
-                        img_v_scrollbar = ttk.Scrollbar(img_frame, orient="vertical", command=img_canvas.yview)
-                        img_h_scrollbar = ttk.Scrollbar(img_frame, orient="horizontal", command=img_canvas.xview)
+                        img_v_scrollbar = ttk.Scrollbar(img_frame, orient="vertical", 
+                                                       command=img_canvas.yview)
+                        img_h_scrollbar = ttk.Scrollbar(img_frame, orient="horizontal", 
+                                                       command=img_canvas.xview)
                         
-                        img_canvas.configure(yscrollcommand=img_v_scrollbar.set, xscrollcommand=img_h_scrollbar.set)
+                        img_canvas.configure(yscrollcommand=img_v_scrollbar.set, 
+                                           xscrollcommand=img_h_scrollbar.set)
                         
                         # Размещаем элементы
                         img_canvas.grid(row=0, column=0, sticky="nsew")
@@ -363,8 +377,10 @@ class PlotTab:
                         self.zoom_levels[img_canvas] = 1.0  # Начальный уровень масштабирования
                         
                         # Добавляем обработчики событий для масштабирования
-                        img_canvas.bind("<Button-1>", lambda e: self.zoom_image(e, img_canvas, original_img, 1.1))
-                        img_canvas.bind("<Button-3>", lambda e: self.zoom_image(e, img_canvas, original_img, 0.9))
+                        img_canvas.bind("<Button-1>", 
+                                       lambda e: self.zoom_image(e, img_canvas, original_img, 1.1))
+                        img_canvas.bind("<Button-3>", 
+                                       lambda e: self.zoom_image(e, img_canvas, original_img, 0.9))
                         
                         # Добавляем подсказку
                         tooltip = ttk.Label(self.plots_scrollable_frame, 

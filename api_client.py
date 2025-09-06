@@ -1,6 +1,8 @@
 import requests
 
+
 BASE_URL = "http://localhost:5000"
+
 
 def upload_file_api(file_path):
     try:
@@ -11,12 +13,14 @@ def upload_file_api(file_path):
     except Exception as e:
         raise e
 
+
 def get_files_api():
     try:
         response = requests.get(f"{BASE_URL}/files")
         return response
     except Exception as e:
         raise e
+
 
 def get_stats_api(file_id):
     try:
@@ -25,6 +29,7 @@ def get_stats_api(file_id):
     except Exception as e:
         raise e
 
+
 def clean_data_api(file_id):
     try:
         response = requests.get(f"{BASE_URL}/data/clean?file_id={file_id}")
@@ -32,12 +37,14 @@ def clean_data_api(file_id):
     except Exception as e:
         raise e
 
+
 def download_file_api(file_id):
     try:
         response = requests.get(f"{BASE_URL}/download/{file_id}")
         return response
     except Exception as e:
         raise e
+
 
 def get_plot_api(file_id, x_column=None, y_column=None, plot_type="histogram"):
     try:
@@ -55,6 +62,7 @@ def get_plot_api(file_id, x_column=None, y_column=None, plot_type="histogram"):
         return response
     except Exception as e:
         raise e
+
 
 def get_plots_api(file_id, columns, plot_type):
     try:

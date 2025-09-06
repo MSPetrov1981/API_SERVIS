@@ -3,8 +3,10 @@ from tkinter import ttk, filedialog, scrolledtext
 import pandas as pd
 import io
 from plot_tab import PlotTab
-from api_client import upload_file_api, get_files_api, get_stats_api, clean_data_api, download_file_api
+from api_client import upload_file_api, get_files_api, get_stats_api
+from api_client import clean_data_api, download_file_api
 from error_handling import show_error, show_info, ask_yesno
+
 
 class AnalyticsApp:
     def __init__(self, root):
@@ -64,25 +66,27 @@ class AnalyticsApp:
     
     def init_files_tab(self):
         # Список файлов
-        ttk.Button(self.files_frame, text="Обновить список", command=self.load_files).pack(pady=5)
+        ttk.Button(self.files_frame, text="Обновить список", 
+                  command=self.load_files).pack(pady=5)
         
         # Таблица для отображения файлов
         columns = ("ID", "Имя файла", "Дата загрузки")
-        self.files_tree = ttk.Treeview(self.files_frame, columns=columns, show="headings", height=15)
+        self.files_tree = ttk.Treeview(self.files_frame, columns=columns, 
+                                      show="headings", height=15)
         
         for col in columns:
-            self.files_tree.heading(col, text=col, anchor=tk.CENTER) #wцентрируем заголовки
-            self.files_tree.column(col, width=150, anchor=tk.CENTER) #центрируем данные
+            self.files_tree.heading(col, text=col, anchor=tk.CENTER)
+            self.files_tree.column(col, width=150, anchor=tk.CENTER)
 
         # Настраиваем теги для чередования цветов
-        self.files_tree.tag_configure('evenrow', background='#f0f0f0')  # светло-серый
-        self.files_tree.tag_configure('oddrow', background='white')     # белый
-
+        self.files_tree.tag_configure('evenrow', background='#f0f0f0')
+        self.files_tree.tag_configure('oddrow', background='white')
         
         self.files_tree.pack(pady=5, padx=10, fill='both', expand=True)
         
         # Полоса прокрутки для таблицы
-        scrollbar = ttk.Scrollbar(self.files_frame, orient="vertical", command=self.files_tree.yview)
+        scrollbar = ttk.Scrollbar(self.files_frame, orient="vertical", 
+                                 command=self.files_tree.yview)
         self.files_tree.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
     
@@ -91,24 +95,30 @@ class AnalyticsApp:
         ttk.Label(self.view_frame, text="Выберите файл для просмотра:").pack(pady=5)
         
         self.view_file_var = tk.StringVar()
-        self.view_file_combo = ttk.Combobox(self.view_frame, textvariable=self.view_file_var, state="readonly")
+        self.view_file_combo = ttk.Combobox(self.view_frame, 
+                                           textvariable=self.view_file_var, 
+                                           state="readonly")
         self.view_file_combo.pack(pady=5)
         
-        ttk.Button(self.view_frame, text="Загрузить данные", command=self.load_data).pack(pady=5)
+        ttk.Button(self.view_frame, text="Загрузить данные", 
+                  command=self.load_data).pack(pady=5)
         
         # Таблица для отображения данных
         self.data_tree = ttk.Treeview(self.view_frame, height=20)
         
         # Настраиваем теги для чередования цветов
-        self.data_tree.tag_configure('evenrow', background='#f0f0f0')  # светло-серый
-        self.data_tree.tag_configure('oddrow', background='white')     # белый
+        self.data_tree.tag_configure('evenrow', background='#f0f0f0')
+        self.data_tree.tag_configure('oddrow', background='white')
         
         self.data_tree.pack(pady=5, padx=10, fill='both', expand=True)
         
         # Полосы прокрутки
-        v_scrollbar = ttk.Scrollbar(self.view_frame, orient="vertical", command=self.data_tree.yview)
-        h_scrollbar = ttk.Scrollbar(self.view_frame, orient="horizontal", command=self.data_tree.xview)
-        self.data_tree.configure(yscrollcommand=v_scrollbar.set, xscrollcommand=h_scrollbar.set)
+        v_scrollbar = ttk.Scrollbar(self.view_frame, orient="vertical", 
+                                   command=self.data_tree.yview)
+        h_scrollbar = ttk.Scrollbar(self.view_frame, orient="horizontal", 
+                                   command=self.data_tree.xview)
+        self.data_tree.configure(yscrollcommand=v_scrollbar.set, 
+                                xscrollcommand=h_scrollbar.set)
         
         v_scrollbar.pack(side="right", fill="y")
         h_scrollbar.pack(side="bottom", fill="x")
@@ -118,10 +128,13 @@ class AnalyticsApp:
         ttk.Label(self.stats_frame, text="Выберите файл для анализа:").pack(pady=5)
         
         self.stats_file_var = tk.StringVar()
-        self.stats_file_combo = ttk.Combobox(self.stats_frame, textvariable=self.stats_file_var, state="readonly", justify=tk.CENTER)
+        self.stats_file_combo = ttk.Combobox(self.stats_frame, 
+                                            textvariable=self.stats_file_var, 
+                                            state="readonly", justify=tk.CENTER)
         self.stats_file_combo.pack(pady=5)
         
-        ttk.Button(self.stats_frame, text="Получить статистику", command=self.get_stats).pack(pady=5)
+        ttk.Button(self.stats_frame, text="Получить статистику", 
+                  command=self.get_stats).pack(pady=5)
         
         # Notebook для разных типов статистики
         self.stats_notebook = ttk.Notebook(self.stats_frame)
@@ -145,58 +158,62 @@ class AnalyticsApp:
     def init_stats_table(self, parent):
         """Инициализация таблицы для статистики"""
         tree = ttk.Treeview(parent, columns=("value",), height=10)
-        tree.heading("#0", text="Столбец", anchor=tk.CENTER)  # Центрируем заголовок
-        tree.heading("value", text="Значение", anchor=tk.CENTER) # Центрируем заголовок
-        tree.column("#0", width=150, anchor=tk.CENTER) # Центрируем данные
-        tree.column("value", width=100, anchor=tk.CENTER) # Центрируем данные
+        tree.heading("#0", text="Столбец", anchor=tk.CENTER)
+        tree.heading("value", text="Значение", anchor=tk.CENTER)
+        tree.column("#0", width=150, anchor=tk.CENTER)
+        tree.column("value", width=100, anchor=tk.CENTER)
 
         # Настраиваем теги для чередования цветов
-        tree.tag_configure("evenrow", background="#f0f0f0")  # светло-серый
-        tree.tag_configure("oddrow", background="white")     # белый
-
+        tree.tag_configure("evenrow", background="#f0f0f0")
+        tree.tag_configure("oddrow", background="white")
 
         tree.pack(fill="both", expand=True)
-
                 
         scrollbar = ttk.Scrollbar(parent, orient="vertical", command=tree.yview)
         tree.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
 
-        return tree # Возвращаем treeview для использования в display_stats
+        return tree
     
     def init_corr_table(self, parent):
         """Инициализация таблицы для корреляций"""
         self.corr_tree = ttk.Treeview(parent, height=10)
 
-         # Настраиваем теги для чередования цветов
-        self.corr_tree.tag_configure('evenrow', background='#f0f0f0')  # светло-серый
-        self.corr_tree.tag_configure('oddrow', background='white')     # белый
+        # Настраиваем теги для чередования цветов
+        self.corr_tree.tag_configure('evenrow', background='#f0f0f0')
+        self.corr_tree.tag_configure('oddrow', background='white')
 
         self.corr_tree.pack(fill='both', expand=True)
         
-        scrollbar = ttk.Scrollbar(parent, orient="vertical", command=self.corr_tree.yview)
+        scrollbar = ttk.Scrollbar(parent, orient="vertical", 
+                                 command=self.corr_tree.yview)
         self.corr_tree.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
     
     def init_clean_tab(self):
         # Очистка данных
-        ttk.Label(self.clean_frame, text="Выберите файл для очистки:", justify=tk.CENTER).pack(pady=5)
+        ttk.Label(self.clean_frame, text="Выберите файл для очистки:", 
+                 justify=tk.CENTER).pack(pady=5)
     
         self.clean_file_var = tk.StringVar()
-        self.clean_file_combo = ttk.Combobox(self.clean_frame, textvariable=self.clean_file_var, state="readonly", justify=tk.CENTER)
+        self.clean_file_combo = ttk.Combobox(self.clean_frame, 
+                                            textvariable=self.clean_file_var, 
+                                            state="readonly", justify=tk.CENTER)
         self.clean_file_combo.pack(pady=5)
     
-        ttk.Button(self.clean_frame, text="Очистить данные", command=self.clean_data).pack(pady=5)
+        ttk.Button(self.clean_frame, text="Очистить данные", 
+                  command=self.clean_data).pack(pady=5)
     
         self.clean_status = ttk.Label(self.clean_frame, text="", justify=tk.CENTER)
         self.clean_status.pack(pady=5, padx=10, fill='both', expand=True)
     
-    # Добавим текстовое поле для отображения подробной статистики
-        self.clean_stats_text = scrolledtext.ScrolledText(self.clean_frame, width=80, wrap=tk.WORD, 
-                                                          font=("Consolas",10) #Моноширинный шрифт для лучшего выравниявания
-                                                          )
+        # Добавим текстовое поле для отображения подробной статистики
+        self.clean_stats_text = scrolledtext.ScrolledText(
+            self.clean_frame, width=80, wrap=tk.WORD, 
+            font=("Consolas", 10)  # Моноширинный шрифт для лучшего выравниявания
+        )
         
-      # Для текстового поля настроим выравнивание по центру через теги
+        # Для текстового поля настроим выравнивание по центру через теги
         self.clean_stats_text.tag_configure("center", justify='center')
         self.clean_stats_text.pack(pady=5, padx=10, fill='both', expand=True)
         
@@ -205,9 +222,9 @@ class AnalyticsApp:
         file_path = filedialog.askopenfilename(
             title="Выберите файл для загрузки",
             filetypes=[
-            ("CSV files", "*.csv"),
-            ("Excel files (новый формат)", "*.xlsx"),
-            ("Excel files (старый формат)", "*.xls")
+                ("CSV files", "*.csv"),
+                ("Excel files (новый формат)", "*.xlsx"),
+                ("Excel files (старый формат)", "*.xls")
             ]
         )
         
@@ -224,7 +241,9 @@ class AnalyticsApp:
         try:
             response = upload_file_api(file_path)
             if response.status_code == 200:
-                self.upload_status.config(text=f"Файл успешно загружен. ID: {response.json()['id']}")
+                self.upload_status.config(
+                    text=f"Файл успешно загружен. ID: {response.json()['id']}"
+                )
                 self.load_files()
             else:
                 show_error("Ошибка", response.json().get('error', 'Ошибка загрузки'))
@@ -291,7 +310,6 @@ class AnalyticsApp:
                     df = pd.read_excel(io.BytesIO(response.content), engine="openpyxl")
                 elif extension == "xls":
                     df = pd.read_excel(io.BytesIO(response.content), engine="xlrd")
-
                 else:
                     show_error("Ошибка", "Неподдерживаемый формат файла")
                     return
@@ -303,14 +321,14 @@ class AnalyticsApp:
                 # Настраиваем колонки таблицы
                 columns = list(df.columns)
                 self.data_tree['columns'] = columns
-                self.data_tree.heading("#0", text="Индекс", anchor=tk.CENTER) # центрируем заголовок индекса
-                self.data_tree.column("#0", width=50, anchor=tk.CENTER) # центрируем данные
+                self.data_tree.heading("#0", text="Индекс", anchor=tk.CENTER)
+                self.data_tree.column("#0", width=50, anchor=tk.CENTER)
                 
                 for col in columns:
-                    self.data_tree.heading(col, text=col, anchor=tk.CENTER) #центрируем заголовки
-                    self.data_tree.column(col, width=100, anchor=tk.CENTER)#центрируем данные
+                    self.data_tree.heading(col, text=col, anchor=tk.CENTER)
+                    self.data_tree.column(col, width=100, anchor=tk.CENTER)
                 
-                # Заполняем таблицу данными (ограничиваем 100 строками для производительности)
+                # Заполняем таблицу данными (ограничиваем 100 строками)
                 for i, row in df.head(100).iterrows():
                     values = [row[col] for col in columns]
                     tag = "evenrow" if i % 2 == 0 else "oddrow"
@@ -344,7 +362,8 @@ class AnalyticsApp:
                 self.display_correlations(stats.get('correlation', {}))
                 
             else:
-                show_error("Ошибка", response.json().get('error', 'Не удалось получить статистику'))
+                error_msg = response.json().get('error', 'Не удалось получить статистику')
+                show_error("Ошибка", error_msg)
         except Exception as e:
             show_error("Ошибка", f"Не удалось получить статистику: {str(e)}")
     
@@ -363,7 +382,7 @@ class AnalyticsApp:
                 tree.delete(item)
             
             # Заполняем данными
-            for i, (col, value)  in enumerate (stats_dict.items()):
+            for i, (col, value) in enumerate(stats_dict.items()):
                 tag = "evenrow" if i % 2 == 0 else "oddrow"
                 tree.insert("", "end", text=col, values=(f"{value:.4f}",), tags=(tag,))
 
@@ -376,12 +395,12 @@ class AnalyticsApp:
         # Настраиваем колонки
         columns = list(corr_dict.keys())
         self.corr_tree['columns'] = columns
-        self.corr_tree.heading("#0", text="Столбец", anchor=tk.CENTER) # Центрируем заголовок
+        self.corr_tree.heading("#0", text="Столбец", anchor=tk.CENTER)
         self.corr_tree.column("#0", width=100, anchor=tk.CENTER, stretch=False)
         
         for col in columns:
-            self.corr_tree.heading(col, text=col, anchor=tk.CENTER) # Центрируем заголовки
-            self.corr_tree.column(col, width=80, anchor=tk.CENTER) # Центрируем данные
+            self.corr_tree.heading(col, text=col, anchor=tk.CENTER)
+            self.corr_tree.column(col, width=80, anchor=tk.CENTER)
         
         # Заполняем таблицу
         for i, row_col in enumerate(columns):
@@ -398,19 +417,19 @@ class AnalyticsApp:
         file_id = selected.split(":")[0]
     
         try:
-          
-           response = clean_data_api(file_id)
-           print (f"Status code:{response.status_code}")
-           print (f"Response Text: {response.text}")
-           if response.status_code == 200:
+            response = clean_data_api(file_id)
+            print(f"Status code:{response.status_code}")
+            print(f"Response Text: {response.text}")
+            if response.status_code == 200:
                 try:
                     result = response.json()
                 except Exception as e:
-                    show_error("Ошибка", f"Ошибка при разборе ответа сервера:{str(e)}")
+                    show_error("Ошибка", 
+                              f"Ошибка при разборе ответа сервера:{str(e)}")
                     return
                 stats = result.get("stats", {})
             
-            # Формируем подробное сообщение о результатах очистки
+                # Формируем подробное сообщение о результатах очистки
                 message = f"Данные успешно очищены. ID нового файла: {result['id']}\n\n"
                 message += f"Статистика очистки:\n"
                 message += f"- Исходное количество строк: {stats.get('original_count', 0)}\n"
@@ -418,7 +437,7 @@ class AnalyticsApp:
                 message += f"- Удалено дубликатов: {stats.get('duplicates_removed', 0)}\n"
                 message += f"- Всего заполнено пропущенных значений: {stats.get('total_missing_filled', 0)}\n\n"
             
-            # Добавляем информацию по каждому столбцу
+                # Добавляем информацию по каждому столбцу
                 missing_filled = stats.get('missing_filled', {})
                 if missing_filled:
                     message += "Заполнено пропущенных значений по столбцам:\n"
@@ -426,7 +445,7 @@ class AnalyticsApp:
                         if count > 0:
                             message += f"  - {col}: {count}\n"
             
-            # Добавляем информацию о оставшихся пропусках
+                # Добавляем информацию о оставшихся пропусках
                 remaining_missing = stats.get('remaining_missing', {})
                 if any(remaining_missing.values()):
                     message += "\nОставшиеся пропущенные значения:\n"
@@ -434,38 +453,40 @@ class AnalyticsApp:
                         if count > 0:
                             message += f"  - {col}: {count}\n"
 
-            # обновляем текстовое поле со статистикой
+                # обновляем текстовое поле со статистикой
                 self.clean_stats_text.delete(1.0, tk.END)
                 self.clean_stats_text.insert(tk.END, message)
 
-             # Применяем выравнивание по центру ко всему тексту
+                # Применяем выравнивание по центру ко всему тексту
                 self.clean_stats_text.tag_add("center", "1.0", "end")    
 
+                # устанавливаем теги для форматирования
+                self.clean_stats_text.tag_configure("header", 
+                                                   foreground="blue", 
+                                                   font=('Consolas', 10, 'bold'))
+                self.clean_stats_text.tag_configure("highlight", 
+                                                   foreground="green", 
+                                                   font=('Consolas', 10, 'bold'))
 
-            #устанавливаем теги для форматирования
-
-                self.clean_stats_text.tag_configure("header", foreground="blue", font=('Consolas', 10, 'bold'))
-                self.clean_stats_text.tag_configure("highlight", foreground="green", font=('Consolas', 10, 'bold'))
-
-            # Применяем теги к определенным частям текста
+                # Применяем теги к определенным частям текста
                 self.clean_stats_text.tag_add("header", "1.0", "2.0")  # Первая строка
                 self.clean_stats_text.tag_add("header", "3.0", "4.0")  # Заголовок статистики
             
-            # Обновляем статус
-                self.clean_status.config(text=f"Данные успешно очищены. Создан файл: {result['filename']}")
+                # Обновляем статус
+                self.clean_status.config(
+                    text=f"Данные успешно очищены. Создан файл: {result['filename']}"
+                )
                 self.load_files()    
-           
             
-             #  self.clean_status.config(text=message)
-             #   self.load_files()
-            
-            # Предлагаем посмотреть очищенные данные
-                if ask_yesno("Успех", "Данные успешно очищены. Хотите посмотреть очищенные данные?"):
+                # Предлагаем посмотреть очищенные данные
+                if ask_yesno("Успех", 
+                            "Данные успешно очищены. Хотите посмотреть очищенные данные?"):
                     self.view_file_var.set(f"{result['id']}: {result['filename']}")
                     self.notebook.select(self.view_frame)
                     self.load_data()
-           else:
+            else:
                 error_text = response.text
-                show_error ("Ошибка", f"Ошибка очистки данных: {response.status_code} - {error_text}")
+                show_error("Ошибка", 
+                          f"Ошибка очистки данных: {response.status_code} - {error_text}")
         except Exception as e:
             show_error("Ошибка", f"Не удалось очистить данные: {str(e)}")
