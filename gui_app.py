@@ -73,6 +73,11 @@ class AnalyticsApp:
         for col in columns:
             self.files_tree.heading(col, text=col)
             self.files_tree.column(col, width=150)
+
+        # Настраиваем теги для чередования цветов
+        self.files_tree.tag_configure('evenrow', background='#f0f0f0')  # светло-серый
+        self.files_tree.tag_configure('oddrow', background='white')     # белый
+
         
         self.files_tree.pack(pady=5, padx=10, fill='both', expand=True)
         
@@ -93,6 +98,11 @@ class AnalyticsApp:
         
         # Таблица для отображения данных
         self.data_tree = ttk.Treeview(self.view_frame, height=20)
+        
+        # Настраиваем теги для чередования цветов
+        self.data_tree.tag_configure('evenrow', background='#f0f0f0')  # светло-серый
+        self.data_tree.tag_configure('oddrow', background='white')     # белый
+        
         self.data_tree.pack(pady=5, padx=10, fill='both', expand=True)
         
         # Полосы прокрутки
@@ -139,15 +149,29 @@ class AnalyticsApp:
         tree.heading("value", text="Значение")
         tree.column("#0", width=150)
         tree.column("value", width=100)
+
+        # Настраиваем теги для чередования цветов
+        tree.tag_configure('evenrow', background='#f0f0f0')  # светло-серый
+        tree.tag_configure('oddrow', background='white')     # белый
+
+
         tree.pack(fill='both', expand=True)
-        
+
+                
         scrollbar = ttk.Scrollbar(parent, orient="vertical", command=tree.yview)
         tree.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
+
+        return tree # Возвращаем treeview для использования в display_stats
     
     def init_corr_table(self, parent):
         """Инициализация таблицы для корреляций"""
         self.corr_tree = ttk.Treeview(parent, height=10)
+
+         # Настраиваем теги для чередования цветов
+        self.corr_tree.tag_configure('evenrow', background='#f0f0f0')  # светло-серый
+        self.corr_tree.tag_configure('oddrow', background='white')     # белый
+
         self.corr_tree.pack(fill='both', expand=True)
         
         scrollbar = ttk.Scrollbar(parent, orient="vertical", command=self.corr_tree.yview)
@@ -168,7 +192,9 @@ class AnalyticsApp:
         self.clean_status.pack(pady=5, padx=10, fill='both', expand=True)
     
     # Добавим текстовое поле для отображения подробной статистики
-        self.clean_stats_text = scrolledtext.ScrolledText(self.clean_frame, width=80, height=15)
+        self.clean_stats_text = scrolledtext.ScrolledText(self.clean_frame, width=80, wrap=tk.WORD, 
+                                                          font=("Consolas",10) #Моноширинный шрифт для лучшего выравниявания
+                                                          )
         self.clean_stats_text.pack(pady=5, padx=10, fill='both', expand=True)
     
     def browse_file(self):
@@ -204,12 +230,13 @@ class AnalyticsApp:
                     self.files_tree.delete(item)
                 
                 # Заполняем таблицу
-                for file in files:
+                for i, file in enumerate(files):
+                    tag = "evenrow" if i % 2 == 0 else "oddrow"
                     self.files_tree.insert("", "end", values=(
                         file['id'], 
                         file['filename'], 
                         file['uploaded_at']
-                    ))
+                    ), tags=(tag,))
                 
                 # Обновляем комбо-боксы
                 file_options = [f"{f['id']}: {f['filename']}" for f in files]
@@ -271,7 +298,8 @@ class AnalyticsApp:
                 # Заполняем таблицу данными (ограничиваем 100 строками для производительности)
                 for i, row in df.head(100).iterrows():
                     values = [row[col] for col in columns]
-                    self.data_tree.insert("", "end", text=i+1, values=values)
+                    tag = "evenrow" if i % 2 == 0 else "oddrow"
+                    self.data_tree.insert("", "end", text=i+1, values=values, tags=(tag,))
                     
             else:
                 show_error("Ошибка", "Не удалось загрузить данные файла")
@@ -320,8 +348,9 @@ class AnalyticsApp:
                 tree.delete(item)
             
             # Заполняем данными
-            for col, value in stats_dict.items():
-                tree.insert("", "end", text=col, values=(f"{value:.4f}",))
+            for i, (col, value)  in enumerate (stats_dict.items()):
+                tag = "evenrow" if i % 2 == 0 else "oddrow"
+                tree.insert("", "end", text=col, values=(f"{value:.4f}",), tags=(tag,))
 
     def display_correlations(self, corr_dict):
         """Отображение матрицы корреляций"""
@@ -339,9 +368,10 @@ class AnalyticsApp:
             self.corr_tree.column(col, width=80)
         
         # Заполняем таблицу
-        for row_col in columns:
+        for i, row_col in enumerate(columns):
             values = [f"{corr_dict[row_col][col]:.4f}" for col in columns]
-            self.corr_tree.insert("", "end", text=row_col, values=values)
+            tag = "evenrow" if i % 2 == 0 else "oddrow"
+            self.corr_tree.insert("", "end", text=row_col, values=values, tags=(tag,))
     
     def clean_data(self):
         selected = self.clean_file_var.get()
@@ -352,11 +382,8 @@ class AnalyticsApp:
         file_id = selected.split(":")[0]
     
         try:
-           print(f"Отправка запроса на очистку данных для файла ID: {file_id}")
+          
            response = clean_data_api(file_id)
-           print(f"Получен ответ: {response.status_code}")
-            
-            
            if response.status_code == 200:
                 result = response.json()
                 stats = result.get('stats', {})
@@ -384,9 +411,28 @@ class AnalyticsApp:
                     for col, count in remaining_missing.items():
                         if count > 0:
                             message += f"  - {col}: {count}\n"
+
+            # обновляем текстовое поле со статистикой
+                self.clean_stats_text.delete(1.0, tk.END)
+                self.clean_stats_text.insert(tk.END, message)
+
+
+            #устанавливаем теги для форматирования
+
+                self.clean_stats_text.tag_configure("header", foreground="blue", font=('Consolas', 10, 'bold'))
+                self.clean_stats_text.tag_configure("highlight", foreground="green", font=('Consolas', 10, 'bold'))
+
+            # Применяем теги к определенным частям текста
+                self.clean_stats_text.tag_add("header", "1.0", "2.0")  # Первая строка
+                self.clean_stats_text.tag_add("header", "3.0", "4.0")  # Заголовок статистики
             
-                self.clean_status.config(text=message)
-                self.load_files()
+            # Обновляем статус
+                self.clean_status.config(text=f"Данные успешно очищены. Создан файл: {result['filename']}")
+                self.load_files()    
+           
+            
+             #  self.clean_status.config(text=message)
+             #   self.load_files()
             
             # Предлагаем посмотреть очищенные данные
                 if ask_yesno("Успех", "Данные успешно очищены. Хотите посмотреть очищенные данные?"):

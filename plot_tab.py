@@ -38,7 +38,13 @@ class PlotTab:
         
         ttk.Label(available_frame, text="Доступные").pack()
         self.available_columns = tk.Listbox(available_frame, selectmode=tk.MULTIPLE, height=10)
+
+        # Настраиваем чередование цветов для списка
+        self.available_columns.configure(bg='white')
         self.available_columns.pack(fill='both', expand=True)
+
+
+        
         
         # Кнопки для перемещения столбцов
         buttons_frame = ttk.Frame(lists_frame)
@@ -55,8 +61,12 @@ class PlotTab:
         
         ttk.Label(selected_frame, text="Выбранные").pack()
         self.selected_columns = tk.Listbox(selected_frame, selectmode=tk.MULTIPLE, height=10)
+
+        # Настраиваем чередование цветов для списка
+        self.selected_columns.configure(bg='white')
         self.selected_columns.pack(fill='both', expand=True)
-        
+
+   
         # Выбор типа графика
         ttk.Label(self.frame, text="Выберите тип графика:").pack(pady=5)
         self.plot_type_var = tk.StringVar(value="Гистограмма")
@@ -136,6 +146,17 @@ class PlotTab:
     def remove_all_columns(self):
         """Удаление всех столбцов из списка выбранных"""
         self.selected_columns.delete(0, tk.END)
+
+
+    # Добавим метод для обновления цветов в списках
+    def update_listbox_colors(self, listbox, items):
+        """Обновление цветов элементов в Listbox с чередованием"""
+        listbox.delete(0, tk.END)
+        for i, item in enumerate(items):
+            listbox.insert(tk.END, item)
+            listbox.itemconfig(i, bg='#f0f0f0' if i % 2 == 0 else 'white')
+
+
     
     def on_plot_file_selected(self, event):
         selected = self.plot_file_var.get()
@@ -150,13 +171,20 @@ class PlotTab:
             if response.status_code == 200:
                 stats = response.json()
                 columns = list(stats.get('mean', {}).keys())
+
+
+        # Обновляем списки столбцов с чередованием цветов
+                self.update_listbox_colors(self.available_columns, columns)
+                self.selected_columns.delete(0, tk.END)
+
+
                 
                 # Обновляем списки столбцов
-                self.available_columns.delete(0, tk.END)
-                self.selected_columns.delete(0, tk.END)
+               # self.available_columns.delete(0, tk.END)
+               # self.selected_columns.delete(0, tk.END)
                 
-                for column in columns:
-                    self.available_columns.insert(tk.END, column)
+                #for column in columns:
+                #    self.available_columns.insert(tk.END, column)
                     
         except Exception as e:
             show_error("Ошибка", f"Не удалось загручить столбцы: {str(e)}")
