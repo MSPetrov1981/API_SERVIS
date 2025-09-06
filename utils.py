@@ -10,14 +10,19 @@ from matplotlib import cm
 
 def allowed_file(filename):
     return "." in filename and \
-           filename.rsplit(".", 1)[1].lower() in {"csv", "xlsx"}
+           filename.rsplit(".", 1)[1].lower() in {"csv", "xlsx", "xls"}
 
 def read_file(file_data, filename):
     extension = filename.rsplit(".", 1)[1].lower()
-    if extension == "csv":
-        return pd.read_csv(io.BytesIO(file_data))
-    elif extension == "xlsx":
-        return pd.read_excel(io.BytesIO(file_data))
+    try:
+        if extension == "csv":
+            return pd.read_csv(io.BytesIO(file_data))
+        elif extension == "xlsx":
+            return pd.read_excel(io.BytesIO(file_data), engine="openpyxl")
+        elif extension == "xls":
+            return pd.read_excel(io.BytesIO(file_data),engine="xlrd")
+    except Exception as e:
+        raise ValueError(f"Ошибка при чтении файла {filename}: {str(e)}")
     
 def read_file_from_response(response, filename):
     """Чтение файла из ответа API"""
@@ -27,6 +32,8 @@ def read_file_from_response(response, filename):
         return pd.read_csv(io.BytesIO(response.content))
     elif extension == "xlsx":
         return pd.read_excel(io.BytesIO(response.content))
+    elif extension == "xls":
+        return pd.read_excel(io.BytesIO(response.content), engine="xlrd")
     else:
         raise ValueError("Неподдерживаемый формат файла")
 
@@ -55,7 +62,12 @@ def clean_dataframe(df):
         if df_cleaned[column].dtype in ["int64", "float64"]:
             df_cleaned[column] = df_cleaned[column].fillna(df_cleaned[column].mean())
         else:
-            df_cleaned[column] = df_cleaned[column].fillna(df_cleaned[column].mode()[0] if not df_cleaned[column].mode().empty else "Unknown")
+            mode_result = df_cleaned[column].mode()
+            if not mode_result.empty:
+                df_cleaned[column]=df_cleaned[column].fillna(mode_result[0])
+            else:
+                df_cleaned[column]=df_cleaned[column].fillna("Unknow")
+           # df_cleaned[column] = df_cleaned[column].fillna(df_cleaned[column].mode()[0] if not df_cleaned[column].mode().empty else "Unknown")
     
     # Считаем пропущенные значения после заполнения
     missing_after = df_cleaned.isnull().sum().to_dict()

@@ -202,7 +202,15 @@ class AnalyticsApp:
         
     
     def browse_file(self):
-        file_path = filedialog.askopenfilename(filetypes=[("CSV files", "*.csv"), ("Excel files", "*.xlsx")])
+        file_path = filedialog.askopenfilename(
+            title="Выберите файл для загрузки",
+            filetypes=[
+            ("CSV files", "*.csv"),
+            ("Excel files (новый формат)", "*.xlsx"),
+            ("Excel files (старый формат)", "*.xls")
+            ]
+        )
+        
         if file_path:
             self.file_path.delete(0, tk.END)
             self.file_path.insert(0, file_path)
@@ -277,10 +285,13 @@ class AnalyticsApp:
                 filename = selected.split(":")[1].strip()
                 extension = filename.split('.')[-1].lower()
                 
-                if extension == 'csv':
+                if extension == "csv":
                     df = pd.read_csv(io.BytesIO(response.content))
-                elif extension == 'xlsx':
-                    df = pd.read_excel(io.BytesIO(response.content))
+                elif extension == "xlsx":
+                    df = pd.read_excel(io.BytesIO(response.content), engine="openpyxl")
+                elif extension == "xls":
+                    df = pd.read_excel(io.BytesIO(response.content), engine="xlrd")
+
                 else:
                     show_error("Ошибка", "Неподдерживаемый формат файла")
                     return
@@ -389,9 +400,15 @@ class AnalyticsApp:
         try:
           
            response = clean_data_api(file_id)
+           print (f"Status code:{response.status_code}")
+           print (f"Response Text: {response.text}")
            if response.status_code == 200:
-                result = response.json()
-                stats = result.get('stats', {})
+                try:
+                    result = response.json()
+                except Exception as e:
+                    show_error("Ошибка", f"Ошибка при разборе ответа сервера:{str(e)}")
+                    return
+                stats = result.get("stats", {})
             
             # Формируем подробное сообщение о результатах очистки
                 message = f"Данные успешно очищены. ID нового файла: {result['id']}\n\n"
@@ -448,6 +465,7 @@ class AnalyticsApp:
                     self.notebook.select(self.view_frame)
                     self.load_data()
            else:
-                show_error("Ошибка", response.json().get('error', 'Ошибка очистки данных'))
+                error_text = response.text
+                show_error ("Ошибка", f"Ошибка очистки данных: {response.status_code} - {error_text}")
         except Exception as e:
             show_error("Ошибка", f"Не удалось очистить данные: {str(e)}")

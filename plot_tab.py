@@ -179,12 +179,7 @@ class PlotTab:
 
 
                 
-                # Обновляем списки столбцов
-               # self.available_columns.delete(0, tk.END)
-               # self.selected_columns.delete(0, tk.END)
-                
-                #for column in columns:
-                #    self.available_columns.insert(tk.END, column)
+          
                     
         except Exception as e:
             show_error("Ошибка", f"Не удалось загручить столбцы: {str(e)}")
@@ -335,6 +330,7 @@ class PlotTab:
             if response.status_code == 200:
                 # Сохраняем ZIP-архив
                 zip_path = filedialog.asksaveasfilename(
+                    title="Сохранить графики как",
                     defaultextension=".zip",
                     filetypes=[("ZIP files", "*.zip")],
                     initialfile=f"графики_{filename}_{plot_type}.zip"

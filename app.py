@@ -64,31 +64,42 @@ def clean_data():
     if not file_id:
         raise BadRequest("Параметр file_id обязателен")
     
-    file_record = UploadedFile.query.get(file_id)
+    file_record= UploadedFile.query.get(file_id)
     if not file_record:
-        raise BadRequest("Файл не найден")
+        raise BadRequest ("Файл не найден")
+
     
-    df = read_file(file_record.data, file_record.filename)
-    df_cleaned, stats = clean_dataframe(df)
+    original_extension = file_record.filename.rsplit('.', 1)[1].lower() 
     
-    # Сохранение очищенных данных
-    cleaned_filename = f"cleaned_{file_record.filename}"
-    cleaned_data = df_to_bytes(df_cleaned, cleaned_filename)
+    try:
+        df=read_file(file_record.data, file_record.filename)
+        df_cleaned, stats=clean_dataframe(df)
+     #сохранение очищенных данных
+        original_name=file_record.filename.rsplit(".",1)[0]
+        cleaned_filename = f"cleaned_{original_name}.xlsx"
+        cleaned_data = df_to_bytes(df_cleaned, cleaned_filename)
     
-    new_file = UploadedFile(filename=cleaned_filename, data=cleaned_data)
-    db.session.add(new_file)
-    db.session.commit()
+        new_file = UploadedFile(filename=cleaned_filename, data=cleaned_data)
+        db.session.add(new_file)
+        db.session.commit()
+  
+   
+       
     
     # Добавляем ID нового файла в статистику
-    stats["new_file_id"] = new_file.id
-    stats["new_filename"] = new_file.filename
+        stats["new_file_id"] = new_file.id
+        stats["new_filename"] = new_file.filename
     
-    return jsonify({
+        return jsonify({
         "message": "Данные успешно очищены", 
         "id": new_file.id,
         "filename": new_file.filename,
         "stats": stats
     })
+    except Exception as e:
+        return jsonify({"ошибка":str(e)}), 500
+    
+
 @app.route("/data/plot", methods=["GET"])
 def plot_data():
     file_id = request.args.get("file_id")
@@ -133,12 +144,21 @@ def download_file(file_id):
 def df_to_bytes(df, filename):
     extension = filename.rsplit(".", 1)[1].lower()
     buffer = io.BytesIO()
-    if extension == "csv":
-        df.to_csv(buffer, index=False)
-    elif extension == "xlsx":
-        df.to_excel(buffer, index=False)
-    buffer.seek(0)
-    return buffer.getvalue()
+    try:
+        if extension == "csv":
+            df.to_csv(buffer, index=False)
+        elif extension in ["xlsx", "xls"]:
+            df.to_excel(buffer, index=False, engine="openpyxl")
+            
+        #elif extension == "xlsx":
+        #    df.to_excel(buffer, index=False, engine="openpyxl")
+        #elif extension == "xls":
+        #    df.to_excel(buffer, index=False,engine="xlwt")
+       
+        buffer.seek(0)
+        return buffer.getvalue()
+    except Exception as e:
+        raise ValueError (f"Ошибка при сохранении файла {filename}: {str(e)}")
 
 # Обработка ошибок
 @app.errorhandler(BadRequest)
