@@ -71,8 +71,8 @@ class AnalyticsApp:
         self.files_tree = ttk.Treeview(self.files_frame, columns=columns, show="headings", height=15)
         
         for col in columns:
-            self.files_tree.heading(col, text=col)
-            self.files_tree.column(col, width=150)
+            self.files_tree.heading(col, text=col, anchor=tk.CENTER) #wцентрируем заголовки
+            self.files_tree.column(col, width=150, anchor=tk.CENTER) #центрируем данные
 
         # Настраиваем теги для чередования цветов
         self.files_tree.tag_configure('evenrow', background='#f0f0f0')  # светло-серый
@@ -118,7 +118,7 @@ class AnalyticsApp:
         ttk.Label(self.stats_frame, text="Выберите файл для анализа:").pack(pady=5)
         
         self.stats_file_var = tk.StringVar()
-        self.stats_file_combo = ttk.Combobox(self.stats_frame, textvariable=self.stats_file_var, state="readonly")
+        self.stats_file_combo = ttk.Combobox(self.stats_frame, textvariable=self.stats_file_var, state="readonly", justify=tk.CENTER)
         self.stats_file_combo.pack(pady=5)
         
         ttk.Button(self.stats_frame, text="Получить статистику", command=self.get_stats).pack(pady=5)
@@ -145,17 +145,17 @@ class AnalyticsApp:
     def init_stats_table(self, parent):
         """Инициализация таблицы для статистики"""
         tree = ttk.Treeview(parent, columns=("value",), height=10)
-        tree.heading("#0", text="Столбец")
-        tree.heading("value", text="Значение")
-        tree.column("#0", width=150)
-        tree.column("value", width=100)
+        tree.heading("#0", text="Столбец", anchor=tk.CENTER)  # Центрируем заголовок
+        tree.heading("value", text="Значение", anchor=tk.CENTER) # Центрируем заголовок
+        tree.column("#0", width=150, anchor=tk.CENTER) # Центрируем данные
+        tree.column("value", width=100, anchor=tk.CENTER) # Центрируем данные
 
         # Настраиваем теги для чередования цветов
-        tree.tag_configure('evenrow', background='#f0f0f0')  # светло-серый
-        tree.tag_configure('oddrow', background='white')     # белый
+        tree.tag_configure("evenrow", background="#f0f0f0")  # светло-серый
+        tree.tag_configure("oddrow", background="white")     # белый
 
 
-        tree.pack(fill='both', expand=True)
+        tree.pack(fill="both", expand=True)
 
                 
         scrollbar = ttk.Scrollbar(parent, orient="vertical", command=tree.yview)
@@ -180,22 +180,26 @@ class AnalyticsApp:
     
     def init_clean_tab(self):
         # Очистка данных
-        ttk.Label(self.clean_frame, text="Выберите файл для очистки:").pack(pady=5)
+        ttk.Label(self.clean_frame, text="Выберите файл для очистки:", justify=tk.CENTER).pack(pady=5)
     
         self.clean_file_var = tk.StringVar()
-        self.clean_file_combo = ttk.Combobox(self.clean_frame, textvariable=self.clean_file_var, state="readonly")
+        self.clean_file_combo = ttk.Combobox(self.clean_frame, textvariable=self.clean_file_var, state="readonly", justify=tk.CENTER)
         self.clean_file_combo.pack(pady=5)
     
         ttk.Button(self.clean_frame, text="Очистить данные", command=self.clean_data).pack(pady=5)
     
-        self.clean_status = ttk.Label(self.clean_frame, text="", justify=tk.LEFT)
+        self.clean_status = ttk.Label(self.clean_frame, text="", justify=tk.CENTER)
         self.clean_status.pack(pady=5, padx=10, fill='both', expand=True)
     
     # Добавим текстовое поле для отображения подробной статистики
         self.clean_stats_text = scrolledtext.ScrolledText(self.clean_frame, width=80, wrap=tk.WORD, 
                                                           font=("Consolas",10) #Моноширинный шрифт для лучшего выравниявания
                                                           )
+        
+      # Для текстового поля настроим выравнивание по центру через теги
+        self.clean_stats_text.tag_configure("center", justify='center')
         self.clean_stats_text.pack(pady=5, padx=10, fill='both', expand=True)
+        
     
     def browse_file(self):
         file_path = filedialog.askopenfilename(filetypes=[("CSV files", "*.csv"), ("Excel files", "*.xlsx")])
@@ -288,12 +292,12 @@ class AnalyticsApp:
                 # Настраиваем колонки таблицы
                 columns = list(df.columns)
                 self.data_tree['columns'] = columns
-                self.data_tree.heading("#0", text="Индекс")
-                self.data_tree.column("#0", width=50)
+                self.data_tree.heading("#0", text="Индекс", anchor=tk.CENTER) # центрируем заголовок индекса
+                self.data_tree.column("#0", width=50, anchor=tk.CENTER) # центрируем данные
                 
                 for col in columns:
-                    self.data_tree.heading(col, text=col)
-                    self.data_tree.column(col, width=100)
+                    self.data_tree.heading(col, text=col, anchor=tk.CENTER) #центрируем заголовки
+                    self.data_tree.column(col, width=100, anchor=tk.CENTER)#центрируем данные
                 
                 # Заполняем таблицу данными (ограничиваем 100 строками для производительности)
                 for i, row in df.head(100).iterrows():
@@ -361,11 +365,12 @@ class AnalyticsApp:
         # Настраиваем колонки
         columns = list(corr_dict.keys())
         self.corr_tree['columns'] = columns
-        self.corr_tree.heading("#0", text="Столбец")
+        self.corr_tree.heading("#0", text="Столбец", anchor=tk.CENTER) # Центрируем заголовок
+        self.corr_tree.column("#0", width=100, anchor=tk.CENTER, stretch=False)
         
         for col in columns:
-            self.corr_tree.heading(col, text=col)
-            self.corr_tree.column(col, width=80)
+            self.corr_tree.heading(col, text=col, anchor=tk.CENTER) # Центрируем заголовки
+            self.corr_tree.column(col, width=80, anchor=tk.CENTER) # Центрируем данные
         
         # Заполняем таблицу
         for i, row_col in enumerate(columns):
@@ -415,6 +420,9 @@ class AnalyticsApp:
             # обновляем текстовое поле со статистикой
                 self.clean_stats_text.delete(1.0, tk.END)
                 self.clean_stats_text.insert(tk.END, message)
+
+             # Применяем выравнивание по центру ко всему тексту
+                self.clean_stats_text.tag_add("center", "1.0", "end")    
 
 
             #устанавливаем теги для форматирования

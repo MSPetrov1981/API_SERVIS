@@ -9,7 +9,7 @@ def run_gui():
 
 if __name__ == "__main__":
     # Создаем временную папку для графиков
-    if not os.path.exists('tmp'):
-        os.makedirs('tmp')
+    if not os.path.exists("tmp"):
+        os.makedirs("tmp")
     
     run_gui()

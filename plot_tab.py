@@ -19,36 +19,36 @@ class PlotTab:
         self.plot_file_var = tk.StringVar()
         self.plot_file_combo = ttk.Combobox(self.frame, textvariable=self.plot_file_var, state="readonly")
         self.plot_file_combo.pack(pady=5)
-        self.plot_file_combo.bind('<<ComboboxSelected>>', self.on_plot_file_selected)
+        self.plot_file_combo.bind("<<ComboboxSelected>>", self.on_plot_file_selected)
         
         # Фрейм для выбора столбцов
         columns_frame = ttk.Frame(self.frame)
-        columns_frame.pack(pady=5, fill='x')
+        columns_frame.pack(pady=5, fill="x")
         
-        ttk.Label(columns_frame, text="Доступные столбцы:").pack(side='left')
-        ttk.Label(columns_frame, text="Выбранные столбцы:").pack(side='right')
+        ttk.Label(columns_frame, text="Доступные столбцы:").pack(side="left")
+        ttk.Label(columns_frame, text="Выбранные столбцы:").pack(side="right")
         
         # Фреймы для списков столбцов
         lists_frame = ttk.Frame(self.frame)
-        lists_frame.pack(pady=5, fill='both', expand=True)
+        lists_frame.pack(pady=5, fill="both", expand=True)
         
         # Список доступных столбцов
         available_frame = ttk.Frame(lists_frame)
-        available_frame.pack(side='left', fill='both', expand=True, padx=5)
+        available_frame.pack(side="left", fill="both", expand=True, padx=5)
         
         ttk.Label(available_frame, text="Доступные").pack()
-        self.available_columns = tk.Listbox(available_frame, selectmode=tk.MULTIPLE, height=10)
+        self.available_columns = tk.Listbox(available_frame, selectmode=tk.MULTIPLE, height=10, justify=tk.CENTER)
 
         # Настраиваем чередование цветов для списка
-        self.available_columns.configure(bg='white')
-        self.available_columns.pack(fill='both', expand=True)
+        self.available_columns.configure(bg="white")
+        self.available_columns.pack(fill="both", expand=True)
 
 
         
         
         # Кнопки для перемещения столбцов
         buttons_frame = ttk.Frame(lists_frame)
-        buttons_frame.pack(side='left', fill='y', padx=5)
+        buttons_frame.pack(side="left", fill="y", padx=5)
         
         ttk.Button(buttons_frame, text=">", command=self.add_columns).pack(pady=5)
         ttk.Button(buttons_frame, text="<", command=self.remove_columns).pack(pady=5)
@@ -57,14 +57,14 @@ class PlotTab:
         
         # Список выбранных столбцов
         selected_frame = ttk.Frame(lists_frame)
-        selected_frame.pack(side='right', fill='both', expand=True, padx=5)
+        selected_frame.pack(side="right", fill="both", expand=True, padx=5)
         
         ttk.Label(selected_frame, text="Выбранные").pack()
-        self.selected_columns = tk.Listbox(selected_frame, selectmode=tk.MULTIPLE, height=10)
+        self.selected_columns = tk.Listbox(selected_frame, selectmode=tk.MULTIPLE, height=10, justify=tk.CENTER)
 
         # Настраиваем чередование цветов для списка
-        self.selected_columns.configure(bg='white')
-        self.selected_columns.pack(fill='both', expand=True)
+        self.selected_columns.configure(bg="white")
+        self.selected_columns.pack(fill="both", expand=True)
 
    
         # Выбор типа графика
@@ -93,13 +93,13 @@ class PlotTab:
         buttons_frame = ttk.Frame(self.frame)
         buttons_frame.pack(pady=5)
         
-        ttk.Button(buttons_frame, text="Построить один график", command=self.generate_single_plot).pack(side='left', padx=5)
-        ttk.Button(buttons_frame, text="Построить несколько графиков", command=self.generate_multiple_plots).pack(side='left', padx=5)
-        ttk.Button(buttons_frame, text="Экспорт всех графиков", command=self.export_all_plots).pack(side='left', padx=5)
+        ttk.Button(buttons_frame, text="Построить один график", command=self.generate_single_plot).pack(side="left", padx=5)
+        ttk.Button(buttons_frame, text="Построить несколько графиков", command=self.generate_multiple_plots).pack(side="left", padx=5)
+        ttk.Button(buttons_frame, text="Экспорт всех графиков", command=self.export_all_plots).pack(side="left", padx=5)
         
         # Область для отображения графиков
         self.plots_frame = ttk.Frame(self.frame)
-        self.plots_frame.pack(pady=5, fill='both', expand=True)
+        self.plots_frame.pack(pady=5, fill="both", expand=True)
         
         # Полоса прокрутки для области графиков
         self.plots_canvas = tk.Canvas(self.plots_frame)
@@ -119,7 +119,7 @@ class PlotTab:
     
     def update_file_options(self, file_options):
         """Обновление списка файлов в комбо-боксе"""
-        self.plot_file_combo['values'] = file_options
+        self.plot_file_combo["values"] = file_options
         if file_options:
             self.plot_file_combo.current(0)
     
@@ -154,7 +154,7 @@ class PlotTab:
         listbox.delete(0, tk.END)
         for i, item in enumerate(items):
             listbox.insert(tk.END, item)
-            listbox.itemconfig(i, bg='#f0f0f0' if i % 2 == 0 else 'white')
+            listbox.itemconfig(i, bg="#f0f0f0" if i % 2 == 0 else "white")
 
 
     
@@ -170,7 +170,7 @@ class PlotTab:
             response = get_stats_api(file_id)
             if response.status_code == 200:
                 stats = response.json()
-                columns = list(stats.get('mean', {}).keys())
+                columns = list(stats.get("mean", {}).keys())
 
 
         # Обновляем списки столбцов с чередованием цветов
@@ -239,8 +239,8 @@ class PlotTab:
         file_id = selected_file.split(":")[0]
         
         # Создаем прогресс-бар
-        progress = ttk.Progressbar(self.plots_frame, mode='indeterminate')
-        progress.pack(fill='x', pady=5)
+        progress = ttk.Progressbar(self.plots_frame, mode="indeterminate")
+        progress.pack(fill="x", pady=5)
         progress.start()
         
         try:
@@ -253,7 +253,7 @@ class PlotTab:
                     response = get_plot_api(file_id, column, plot_type)
                     if response.status_code == 200:
                         # Сохраняем изображение во временный файл
-                        with tempfile.NamedTemporaryFile(delete=False, suffix='.png') as tmp:
+                        with tempfile.NamedTemporaryFile(delete=False, suffix=".png") as tmp:
                             tmp.write(response.content)
                             tmp_path = tmp.name
                         
@@ -267,7 +267,7 @@ class PlotTab:
                         plot_frame.grid(row=row, column=col, padx=5, pady=5)
                         
                         # Добавляем заголовок
-                        ttk.Label(plot_frame, text=column, font=('Arial', 10, 'bold')).pack()
+                        ttk.Label(plot_frame, text=column, font=("Arial", 10, "bold")).pack()
                         
                         # Добавляем изображение
                         label = ttk.Label(plot_frame, image=photo)
@@ -341,12 +341,12 @@ class PlotTab:
                 )
                 
                 if zip_path:
-                    with open(zip_path, 'wb') as f:
+                    with open(zip_path, "wb") as f:
                         f.write(response.content)
                     
                     show_info("Успех", f"Графики успешно экспортированы в {zip_path}")
             else:
-                show_error("Ошибка", response.json().get('error', 'Не удалось экспортировать графики'))
+                show_error("Ошибка", response.json().get("error", "Не удалось экспортировать графики"))
         
         except Exception as e:
             show_error("Ошибка", f"Не удалось экспортировать графики: {str(e)}")
@@ -388,7 +388,7 @@ class PlotTab:
                     widget.destroy()
                 
                 # Сохраняем изображение во временный файл
-                with tempfile.NamedTemporaryFile(delete=False, suffix='.png') as tmp:
+                with tempfile.NamedTemporaryFile(delete=False, suffix=".png") as tmp:
                     tmp.write(response.content)
                     tmp_path = tmp.name
                 
@@ -404,6 +404,6 @@ class PlotTab:
                 # Обновляем область прокрутки
                 self.plots_canvas.configure(scrollregion=self.plots_canvas.bbox("all"))
             else:
-                show_error("Ошибка", response.json().get('error', 'Не удалось построить график'))
+                show_error("Ошибка", response.json().get("error", "Не удалось построить график"))
         except Exception as e:
             show_error("Ошибка", f"Не удалось построить график: {str(e)}")

@@ -9,17 +9,17 @@ app = Flask(__name__)
 app.config.from_object(Config)
 db.init_app(app)
 
-@app.route('/upload', methods=['POST'])
+@app.route("/upload", methods=["POST"])
 def upload_file():
-    if 'file' not in request.files:
-        raise BadRequest('Файл не предоставлен')
+    if "file" not in request.files:
+        raise BadRequest("Файл не предоставлен")
     
-    file = request.files['file']
-    if file.filename == '':
-        raise BadRequest('Файл не выбран')
+    file = request.files["file"]
+    if file.filename == "":
+        raise BadRequest("Файл не выбран")
     
     if not allowed_file(file.filename):
-        raise UnsupportedMediaType('Тип файла не поддерживается. Поддерживаются только CSV и Excel файлы.')
+        raise UnsupportedMediaType("Тип файла не поддерживается. Поддерживаются только CSV и Excel файлы.")
     
     file_data = file.read()
     new_file = UploadedFile(filename=file.filename, data=file_data)
@@ -27,20 +27,20 @@ def upload_file():
     db.session.commit()
     
     return jsonify({
-        'message': 'Файл успешно загружен', 
-        'id': new_file.id,
-        'filename': new_file.filename
+        "message": "Файл успешно загружен", 
+        "id": new_file.id,
+        "filename": new_file.filename
     })
 
-@app.route('/data/stats', methods=['GET'])
+@app.route("/data/stats", methods=["GET"])
 def get_stats():
-    file_id = request.args.get('file_id')
+    file_id = request.args.get("file_id")
     if not file_id:
-        raise BadRequest('Параметр file_id обязателен')
+        raise BadRequest("Параметр file_id обязателен")
     
     file_record = UploadedFile.query.get(file_id)
     if not file_record:
-        raise BadRequest('Файл не найден')
+        raise BadRequest("Файл не найден")
     
     # Проверяем, есть ли уже статистика для этого файла
     stats_record = DataStats.query.filter_by(file_id=file_id).first()
@@ -58,15 +58,15 @@ def get_stats():
     
     return jsonify(stats)
 
-@app.route('/data/clean', methods=['GET'])
+@app.route("/data/clean", methods=["GET"])
 def clean_data():
-    file_id = request.args.get('file_id')
+    file_id = request.args.get("file_id")
     if not file_id:
-        raise BadRequest('Параметр file_id обязателен')
+        raise BadRequest("Параметр file_id обязателен")
     
     file_record = UploadedFile.query.get(file_id)
     if not file_record:
-        raise BadRequest('Файл не найден')
+        raise BadRequest("Файл не найден")
     
     df = read_file(file_record.data, file_record.filename)
     df_cleaned, stats = clean_dataframe(df)
@@ -80,48 +80,48 @@ def clean_data():
     db.session.commit()
     
     # Добавляем ID нового файла в статистику
-    stats['new_file_id'] = new_file.id
-    stats['new_filename'] = new_file.filename
+    stats["new_file_id"] = new_file.id
+    stats["new_filename"] = new_file.filename
     
     return jsonify({
-        'message': 'Данные успешно очищены', 
-        'id': new_file.id,
-        'filename': new_file.filename,
-        'stats': stats
+        "message": "Данные успешно очищены", 
+        "id": new_file.id,
+        "filename": new_file.filename,
+        "stats": stats
     })
-@app.route('/data/plot', methods=['GET'])
+@app.route("/data/plot", methods=["GET"])
 def plot_data():
-    file_id = request.args.get('file_id')
-    column = request.args.get('column')
-    plot_type = request.args.get('plot_type', 'histogram')
+    file_id = request.args.get("file_id")
+    column = request.args.get("column")
+    plot_type = request.args.get("plot_type", "histogram")
     
     if not file_id or not column:
-        raise BadRequest('Параметры file_id и column обязательны')
+        raise BadRequest("Параметры file_id и column обязательны")
     
     file_record = UploadedFile.query.get(file_id)
     if not file_record:
-        raise BadRequest('Файл не найден')
+        raise BadRequest("Файл не найден")
     
     df = read_file(file_record.data, file_record.filename)
     if column not in df.columns:
-        raise BadRequest('Столбец не найден в данных')
+        raise BadRequest("Столбец не найден в данных")
     
     # Построение графика
     plot_path = create_plot(df, column, plot_type)
     
-    return send_file(plot_path, mimetype='image/png')
+    return send_file(plot_path, mimetype="image/png")
 
-@app.route('/files', methods=['GET'])
+@app.route("/files", methods=["GET"])
 def list_files():
     files = UploadedFile.query.all()
-    result = [{'id': f.id, 'filename': f.filename, 'uploaded_at': f.uploaded_at} for f in files]
+    result = [{"id": f.id, "filename": f.filename, "uploaded_at": f.uploaded_at} for f in files]
     return jsonify(result)
 
-@app.route('/download/<int:file_id>', methods=['GET'])
+@app.route("/download/<int:file_id>", methods=["GET"])
 def download_file(file_id):
     file_record = UploadedFile.query.get(file_id)
     if not file_record:
-        raise BadRequest('Файл не найден')
+        raise BadRequest("Файл не найден")
     
     return send_file(
         io.BytesIO(file_record.data),
@@ -131,11 +131,11 @@ def download_file(file_id):
 
 # Вспомогательные функции
 def df_to_bytes(df, filename):
-    extension = filename.rsplit('.', 1)[1].lower()
+    extension = filename.rsplit(".", 1)[1].lower()
     buffer = io.BytesIO()
-    if extension == 'csv':
+    if extension == "csv":
         df.to_csv(buffer, index=False)
-    elif extension == 'xlsx':
+    elif extension == "xlsx":
         df.to_excel(buffer, index=False)
     buffer.seek(0)
     return buffer.getvalue()
@@ -151,13 +151,13 @@ def handle_unsupported_media_type(e):
 
 @app.errorhandler(404)
 def handle_not_found(e):
-    return jsonify(error='Ресурс не найден'), 404
+    return jsonify(error="Ресурс не найден"), 404
 
 @app.errorhandler(500)
 def handle_server_error(e):
-    return jsonify(error='Внутренняя ошибка сервера'), 500
+    return jsonify(error="Внутренняя ошибка сервера"), 500
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     with app.app_context():
         db.create_all()
     app.run(debug=True)

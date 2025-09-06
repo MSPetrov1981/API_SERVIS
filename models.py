@@ -11,6 +11,6 @@ class UploadedFile(db.Model):
 
 class DataStats(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    file_id = db.Column(db.Integer, db.ForeignKey('uploaded_file.id'))
+    file_id = db.Column(db.Integer, db.ForeignKey("uploaded_file.id"))
     stats = db.Column(db.JSON, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
