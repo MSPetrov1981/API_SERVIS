@@ -1,6 +1,4 @@
 import requests
-import io
-import pandas as pd
 
 BASE_URL = "http://localhost:5000"
 
@@ -54,6 +52,7 @@ def get_plots_api(file_id, columns, plot_type):
             'file_id': file_id,
             'plot_type': plot_type
         }
+        # Добавляем каждый столбец как отдельный параметр
         for column in columns:
             params['columns'] = column
         response = requests.get(f"{BASE_URL}/data/plots", params=params)

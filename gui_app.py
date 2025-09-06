@@ -1,7 +1,9 @@
 import tkinter as tk
 from tkinter import ttk, filedialog, scrolledtext
+import pandas as pd
+import io
 from plot_tab import PlotTab
-from api_client import upload_file_api, get_files_api, get_stats_api, clean_data_api, download_file_api, get_plot_api, get_plots_api
+from api_client import upload_file_api, get_files_api, get_stats_api, clean_data_api, download_file_api
 from error_handling import show_error, show_info, ask_yesno
 
 class AnalyticsApp:
@@ -14,7 +16,7 @@ class AnalyticsApp:
         self.notebook = ttk.Notebook(root)
         self.notebook.pack(pady=10, expand=True, fill='both')
         
-        # Создаем фреймы для вкладок
+        # Создаем фреймы для вкладки
         self.upload_frame = ttk.Frame(self.notebook, width=800, height=600)
         self.files_frame = ttk.Frame(self.notebook, width=800, height=600)
         self.view_frame = ttk.Frame(self.notebook, width=800, height=600)
@@ -155,15 +157,19 @@ class AnalyticsApp:
     def init_clean_tab(self):
         # Очистка данных
         ttk.Label(self.clean_frame, text="Выберите файл для очистки:").pack(pady=5)
-        
+    
         self.clean_file_var = tk.StringVar()
         self.clean_file_combo = ttk.Combobox(self.clean_frame, textvariable=self.clean_file_var, state="readonly")
         self.clean_file_combo.pack(pady=5)
-        
+    
         ttk.Button(self.clean_frame, text="Очистить данные", command=self.clean_data).pack(pady=5)
-        
-        self.clean_status = ttk.Label(self.clean_frame, text="")
-        self.clean_status.pack(pady=5)
+    
+        self.clean_status = ttk.Label(self.clean_frame, text="", justify=tk.LEFT)
+        self.clean_status.pack(pady=5, padx=10, fill='both', expand=True)
+    
+    # Добавим текстовое поле для отображения подробной статистики
+        self.clean_stats_text = scrolledtext.ScrolledText(self.clean_frame, width=80, height=15)
+        self.clean_stats_text.pack(pady=5, padx=10, fill='both', expand=True)
     
     def browse_file(self):
         file_path = filedialog.askopenfilename(filetypes=[("CSV files", "*.csv"), ("Excel files", "*.xlsx")])
@@ -342,22 +348,52 @@ class AnalyticsApp:
         if not selected:
             show_error("Ошибка", "Пожалуйста, выберите файл")
             return
-        
+    
         file_id = selected.split(":")[0]
-        
+    
         try:
-            response = clean_data_api(file_id)
-            if response.status_code == 200:
+           print(f"Отправка запроса на очистку данных для файла ID: {file_id}")
+           response = clean_data_api(file_id)
+           print(f"Получен ответ: {response.status_code}")
+            
+            
+           if response.status_code == 200:
                 result = response.json()
-                self.clean_status.config(text=f"Данные успешно очищены. ID нового файла: {result['id']}")
+                stats = result.get('stats', {})
+            
+            # Формируем подробное сообщение о результатах очистки
+                message = f"Данные успешно очищены. ID нового файла: {result['id']}\n\n"
+                message += f"Статистика очистки:\n"
+                message += f"- Исходное количество строк: {stats.get('original_count', 0)}\n"
+                message += f"- Конечное количество строк: {stats.get('final_count', 0)}\n"
+                message += f"- Удалено дубликатов: {stats.get('duplicates_removed', 0)}\n"
+                message += f"- Всего заполнено пропущенных значений: {stats.get('total_missing_filled', 0)}\n\n"
+            
+            # Добавляем информацию по каждому столбцу
+                missing_filled = stats.get('missing_filled', {})
+                if missing_filled:
+                    message += "Заполнено пропущенных значений по столбцам:\n"
+                    for col, count in missing_filled.items():
+                        if count > 0:
+                            message += f"  - {col}: {count}\n"
+            
+            # Добавляем информацию о оставшихся пропусках
+                remaining_missing = stats.get('remaining_missing', {})
+                if any(remaining_missing.values()):
+                    message += "\nОставшиеся пропущенные значения:\n"
+                    for col, count in remaining_missing.items():
+                        if count > 0:
+                            message += f"  - {col}: {count}\n"
+            
+                self.clean_status.config(text=message)
                 self.load_files()
-                
-                # Предлагаем посмотреть очищенные данные
+            
+            # Предлагаем посмотреть очищенные данные
                 if ask_yesno("Успех", "Данные успешно очищены. Хотите посмотреть очищенные данные?"):
                     self.view_file_var.set(f"{result['id']}: {result['filename']}")
                     self.notebook.select(self.view_frame)
                     self.load_data()
-            else:
+           else:
                 show_error("Ошибка", response.json().get('error', 'Ошибка очистки данных'))
         except Exception as e:
             show_error("Ошибка", f"Не удалось очистить данные: {str(e)}")

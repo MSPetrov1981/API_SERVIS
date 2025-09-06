@@ -1,11 +1,9 @@
 import tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, filedialog
 from api_client import get_stats_api, get_plot_api, get_plots_api
 from error_handling import show_error, show_info
 from PIL import Image, ImageTk
 import tempfile
-import pandas as pd
-import io
 
 class PlotTab:
     def __init__(self, notebook, load_files_callback):
@@ -61,7 +59,7 @@ class PlotTab:
         
         # Выбор типа графика
         ttk.Label(self.frame, text="Выберите тип графика:").pack(pady=5)
-        self.plot_type_var = tk.StringVar(value="histogram")
+        self.plot_type_var = tk.StringVar(value="Гистограмма")
         plot_types = [
             "Гистограмма", "Ящик с усами", "Точечная диаграмма", 
             "Линейный график", "Зона заполнения", "Круговая диаграмма",
@@ -161,7 +159,7 @@ class PlotTab:
                     self.available_columns.insert(tk.END, column)
                     
         except Exception as e:
-            show_error("Ошибка", f"Не удалось загрузить столбцы: {str(e)}")
+            show_error("Ошибка", f"Не удалось загручить столбцы: {str(e)}")
     
     def generate_single_plot(self):
         """Построение одного графика"""
@@ -334,7 +332,7 @@ class PlotTab:
         plot_type_map = {
             "Гистограмма": "histogram",
             "Ящик с усами": "boxplot",
-            "Точечная диаграмма": "scatter",
+            "Точечная диаграмma": "scatter",
             "Линейный график": "line",
             "Зона заполнения": "area",
             "Круговая диаграмма": "pie",

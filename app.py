@@ -1,10 +1,9 @@
 from flask import Flask, request, jsonify, send_file
 from werkzeug.exceptions import BadRequest, UnsupportedMediaType
 from models import db, UploadedFile, DataStats
-from utils import allowed_file, read_file, calculate_stats, clean_dataframe, create_plot, create_multiple_plots
+from utils import allowed_file, read_file, calculate_stats, clean_dataframe, create_plot
 from config import Config
 import io
-import zipfile
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -70,7 +69,7 @@ def clean_data():
         raise BadRequest('Файл не найден')
     
     df = read_file(file_record.data, file_record.filename)
-    df_cleaned = clean_dataframe(df)
+    df_cleaned, stats = clean_dataframe(df)
     
     # Сохранение очищенных данных
     cleaned_filename = f"cleaned_{file_record.filename}"
@@ -80,12 +79,16 @@ def clean_data():
     db.session.add(new_file)
     db.session.commit()
     
+    # Добавляем ID нового файла в статистику
+    stats['new_file_id'] = new_file.id
+    stats['new_filename'] = new_file.filename
+    
     return jsonify({
         'message': 'Данные успешно очищены', 
         'id': new_file.id,
-        'filename': new_file.filename
+        'filename': new_file.filename,
+        'stats': stats
     })
-
 @app.route('/data/plot', methods=['GET'])
 def plot_data():
     file_id = request.args.get('file_id')
@@ -107,42 +110,6 @@ def plot_data():
     plot_path = create_plot(df, column, plot_type)
     
     return send_file(plot_path, mimetype='image/png')
-
-@app.route('/data/plots', methods=['GET'])
-def plot_multiple_data():
-    file_id = request.args.get('file_id')
-    columns = request.args.getlist('columns')
-    plot_type = request.args.get('plot_type', 'histogram')
-    
-    if not file_id or not columns:
-        raise BadRequest('Параметры file_id и columns обязательны')
-    
-    file_record = UploadedFile.query.get(file_id)
-    if not file_record:
-        raise BadRequest('Файл не найден')
-    
-    df = read_file(file_record.data, file_record.filename)
-    
-    # Проверяем, что все столбцы существуют
-    for column in columns:
-        if column not in df.columns:
-            raise BadRequest(f'Столбец {column} не найден в данных')
-    
-    # Создаем ZIP-архив с графиками
-    zip_buffer = io.BytesIO()
-    with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
-        for column in columns:
-            plot_path = create_plot(df, column, plot_type)
-            zip_file.write(plot_path, f'plot_{column}_{plot_type}.png')
-    
-    zip_buffer.seek(0)
-    
-    return send_file(
-        zip_buffer,
-        as_attachment=True,
-        download_name=f'plots_{file_id}.zip',
-        mimetype='application/zip'
-    )
 
 @app.route('/files', methods=['GET'])
 def list_files():
