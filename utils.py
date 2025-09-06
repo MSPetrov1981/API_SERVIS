@@ -7,6 +7,7 @@ import seaborn as sns
 import numpy as np
 import os
 from matplotlib import cm
+from matplotlib.ticker import FuncFormatter
 
 def allowed_file(filename):
     return "." in filename and \
@@ -92,151 +93,214 @@ def clean_dataframe(df):
     
     return df_cleaned, stats
 
-def create_plot(df, column, plot_type="histogram"):
-    plt.figure(figsize=(10, 6))
-    
+def format_large_number(x, pos):
+    """Форматирование больших чисел для подписей на графиках"""
+    if x >= 1e6:
+        return f'{x/1e6:.1f}M'
+    elif x >= 1e3:
+        return f'{x/1e3:.1f}K'
+    else:
+        return f'{x:.0f}'
+
+
+def create_plot(df, x_column, y_column, plot_type="histogram"):
+    plt.figure(figsize=(12, 8))  # Увеличиваем размер для лучшей читаемости
+
+    # Определяем типы графиков, требующие специальной обработки
     if plot_type == "histogram":
-        df[column].hist()
-        plt.title(f"Гистограмма: {column}")
-        plt.xlabel(column)
-        plt.ylabel("Частота")
+        if not y_column:
+            raise ValueError("Для гистограммы необходимо указать столбец с значениями")
+        counts, bins, patches = plt.hist(df[y_column].dropna(), bins=30, edgecolor='black', alpha=0.7)
+        plt.title(f"Гистограмма: {y_column}", fontsize=14, fontweight='bold')
+        plt.xlabel(y_column, fontsize=12)
+        plt.ylabel("Частота", fontsize=12)
+        
+        # Добавляем подписи значений на столбцы
+        bin_centers = 0.5 * (bins[:-1] + bins[1:])
+        for count, x in zip(counts, bin_centers):
+            if count > 0:
+                plt.text(x, count + max(counts)*0.01, str(int(count)), 
+                        ha='center', va='bottom', fontsize=9)
+        
+        plt.grid(True, alpha=0.3)
         
     elif plot_type == "boxplot":
-        df.boxplot(column=[column])
-        plt.title(f"Ящик с усами: {column}")
+        if not y_column:
+            raise ValueError("Для ящика с усами необходимо указать столбец с значениями")
+        boxplot = plt.boxplot(df[y_column].dropna(), patch_artist=True)
+        plt.title(f"Ящик с усами: {y_column}", fontsize=14, fontweight='bold')
+        plt.ylabel(y_column, fontsize=12)
+        
+        # Добавляем подписи для выбросов и квартилей
+        stats = df[y_column].describe()
+        plt.text(0.7, 0.9, f"Медиана: {stats['50%']:.2f}", transform=plt.gca().transAxes, 
+                bbox=dict(boxstyle="round", facecolor="wheat", alpha=0.5))
+        
+        plt.grid(True, alpha=0.3)
         
     elif plot_type == "scatter":
-        # Для точечной диаграммы используем первый числовой столбец для оси X
-        numeric_cols = df.select_dtypes(include=["number"]).columns
-        if len(numeric_cols) >= 2:
-            x_col = numeric_cols[0]
-            plt.scatter(df[x_col], df[column])
-            plt.title(f"Точечная диаграмма: {x_col} vs {column}")
-            plt.xlabel(x_col)
-            plt.ylabel(column)
-        else:
-            # Если нет второго числового столбца, используем индекс
-            plt.scatter(df.index, df[column])
-            plt.title(f"Точечная диаграмма: Индекс vs {column}")
-            plt.xlabel("Индекс")
-            plt.ylabel(column)
+        if not x_column or not y_column:
+            raise ValueError("Для точечной диаграммы необходимо указать оба столбца: X и Y")
+        scatter = plt.scatter(df[x_column], df[y_column], alpha=0.6, s=50)
+        plt.title(f"Точечная диаграмма: {x_column} vs {y_column}", fontsize=14, fontweight='bold')
+        plt.xlabel(x_column, fontsize=12)
+        plt.ylabel(y_column, fontsize=12)
+        
+        # Добавляем линию тренда
+        z = np.polyfit(df[x_column], df[y_column], 1)
+        p = np.poly1d(z)
+        plt.plot(df[x_column], p(df[x_column]), "r--", alpha=0.8, label="Линия тренда")
+        plt.legend()
+        
+        plt.grid(True, alpha=0.3)
             
     elif plot_type == "line":
-        # Для линейного графика используем индекс или создаем последовательность
-        if df.index.dtype in ["int64", "float64"]:
-            x_values = df.index
-        else:
-            x_values = range(len(df))
+        if not x_column or not y_column:
+            raise ValueError("Для линейного графика необходимо указать оба столбца: X и Y")
+        plt.plot(df[x_column], df[y_column], marker='o', linestyle='-', linewidth=2, markersize=4)
+        plt.title(f"Линейный график: {x_column} vs {y_column}", fontsize=14, fontweight='bold')
+        plt.xlabel(x_column, fontsize=12)
+        plt.ylabel(y_column, fontsize=12)
         
-        plt.plot(x_values, df[column])
-        plt.title(f"Линейный график: {column}")
-        plt.xlabel("Индекс" if df.index.dtype in ["int64", "float64"] else "Порядковый номер")
-        plt.ylabel(column)
+        # Добавляем подписи к точкам
+        for i, (x, y) in enumerate(zip(df[x_column], df[y_column])):
+            if i % max(1, len(df) // 10) == 0:  # Подписываем каждую 10-ю точку
+                plt.annotate(f'{y:.1f}', (x, y), textcoords="offset points", 
+                            xytext=(0,10), ha='center', fontsize=8)
+        
+        plt.grid(True, alpha=0.3)
         
     elif plot_type == "area":
-        # Для area plot используем индекс или создаем последовательность
-        if df.index.dtype in ["int64", "float64"]:
-            x_values = df.index
-        else:
-            x_values = range(len(df))
-        
-        plt.fill_between(x_values, df[column], alpha=0.5)
-        plt.title(f"Зона заполнения: {column}")
-        plt.xlabel("Индекс" if df.index.dtype in ["int64", "float64"] else "Порядковый номер")
-        plt.ylabel(column)
+        if not x_column or not y_column:
+            raise ValueError("Для зоны заполнения необходимо указать оба столбца: X и Y")
+        plt.fill_between(df[x_column], df[y_column], alpha=0.5)
+        plt.title(f"Зона заполнения: {x_column} vs {y_column}", fontsize=14, fontweight='bold')
+        plt.xlabel(x_column, fontsize=12)
+        plt.ylabel(y_column, fontsize=12)
+        plt.grid(True, alpha=0.3)
         
     elif plot_type == "pie":
-        # Для круговой диаграммы считаем количество каждого значения
-        value_counts = df[column].value_counts().head(10)  # Ограничиваем 10 значениями
-        plt.pie(value_counts.values, labels=value_counts.index, autopct="%1.1f%%")
-        plt.title(f"Круговая диаграмма: {column}")
+        if not y_column:
+            raise ValueError("Для круговой диаграммы необходимо указать столбец с значениями")
+        value_counts = df[y_column].value_counts().head(8)  # Ограничиваем до 8 категорий
+        wedges, texts, autotexts = plt.pie(value_counts.values, labels=value_counts.index, 
+                                          autopct="%1.1f%%", startangle=90)
+        plt.title(f"Круговая диаграмма: {y_column}", fontsize=14, fontweight='bold')
+        
+        # Делаем подписи более читаемыми
+        for autotext in autotexts:
+            autotext.set_color('white')
+            autotext.set_fontweight('bold')
+        
+        # Добавляем легенду
+        plt.legend(wedges, value_counts.index, title="Категории", 
+                  loc="center left", bbox_to_anchor=(1, 0, 0.5, 1))
         
     elif plot_type == "bar":
-        value_counts = df[column].value_counts().head(10)  # Ограничиваем 10 значениями
-        plt.bar(range(len(value_counts)), value_counts.values)
-        plt.xticks(range(len(value_counts)), value_counts.index, rotation=45)
-        plt.title(f"Столбчатая диаграмма: {column}")
-        plt.xlabel(column)
-        plt.ylabel("Количество")
+        if not x_column or not y_column:
+            raise ValueError("Для столбчатой диаграммы необходимо указать оба столбца: X и Y")
+        bars = plt.bar(df[x_column], df[y_column], alpha=0.7, edgecolor='black')
+        plt.title(f"Столбчатая диаграмма: {x_column} vs {y_column}", fontsize=14, fontweight='bold')
+        plt.xlabel(x_column, fontsize=12)
+        plt.ylabel(y_column, fontsize=12)
+        
+        # Добавляем подписи значений на столбцы
+        for bar in bars:
+            height = bar.get_height()
+            plt.text(bar.get_x() + bar.get_width()/2., height + max(df[y_column])*0.01,
+                    f'{height:.1f}', ha='center', va='bottom', fontsize=9)
+        
+        plt.xticks(rotation=45, ha='right')
+        plt.grid(True, alpha=0.3)
         
     elif plot_type == "barh":
-        value_counts = df[column].value_counts().head(10)  # Ограничиваем 10 значениями
-        plt.barh(range(len(value_counts)), value_counts.values)
-        plt.yticks(range(len(value_counts)), value_counts.index)
-        plt.title(f"Горизонтальная столбчатая диаграмма: {column}")
-        plt.xlabel("Количество")
-        plt.ylabel(column)
+        if not x_column or not y_column:
+            raise ValueError("Для горизонтальной столбчатой диаграммы необходимо указать оба столбца: X и Y")
+        bars = plt.barh(df[x_column], df[y_column], alpha=0.7, edgecolor='black')
+        plt.title(f"Горизонтальная столбчатая диаграмма: {x_column} vs {y_column}", fontsize=14, fontweight='bold')
+        plt.xlabel(y_column, fontsize=12)
+        plt.ylabel(x_column, fontsize=12)
+        
+        # Добавляем подписи значений на столбцы
+        for bar in bars:
+            width = bar.get_width()
+            plt.text(width + max(df[y_column])*0.01, bar.get_y() + bar.get_height()/2.,
+                    f'{width:.1f}', ha='left', va='center', fontsize=9)
+        
+        plt.grid(True, alpha=0.3)
         
     elif plot_type == "density":
-        df[column].plot(kind="density")
-        plt.title(f"График плотности: {column}")
-        plt.xlabel(column)
-        plt.ylabel("Плотность")
+        if not y_column:
+            raise ValueError("Для графика плотности необходимо указать столбец с значениями")
+        df[y_column].plot(kind="density", linewidth=2)
+        plt.title(f"График плотности: {y_column}", fontsize=14, fontweight='bold')
+        plt.xlabel(y_column, fontsize=12)
+        plt.ylabel("Плотность", fontsize=12)
+        plt.grid(True, alpha=0.3)
         
     elif plot_type == "violin":
-        # Для скрипичной диаграммы нужны числовые данные
-        if pd.api.types.is_numeric_dtype(df[column]):
-            plt.violinplot(df[column].dropna())
-            plt.title(f"Скрипичная диаграмма: {column}")
-            plt.xlabel(column)
-        else:
-            # Если данные не числовые, строим гистограмму вместо скрипичной диаграммы
-            df[column].hist()
-            plt.title(f"Гистограмма (вместо скрипичной): {column}")
-            plt.xlabel(column)
-            plt.ylabel("Частота")
+        if not y_column:
+            raise ValueError("Для скрипичной диаграммы необходимо указать столбец с значениями")
+        plt.violinplot(df[y_column].dropna(), showmeans=True, showmedians=True)
+        plt.title(f"Скрипичная диаграмма: {y_column}", fontsize=14, fontweight='bold')
+        plt.xlabel(y_column, fontsize=12)
+        plt.grid(True, alpha=0.3)
             
     elif plot_type == "heatmap":
-        # Для тепловой карты нужна матрица корреляций
         numeric_df = df.select_dtypes(include=["number"])
-        if len(numeric_df.columns) > 1:
-            corr = numeric_df.corr()
-            plt.imshow(corr, cmap="coolwarm", interpolation="nearest")
-            plt.colorbar()
-            plt.xticks(range(len(corr.columns)), corr.columns, rotation=45)
-            plt.yticks(range(len(corr.columns)), corr.columns)
-            plt.title(f"Тепловая карта корреляций")
-        else:
-            # Если нет достаточного количества числовых столбцов, строим гистограмму
-            df[column].hist()
-            plt.title(f"Гистограмма (вместо тепловой карты): {column}")
-            plt.xlabel(column)
-            plt.ylabel("Частота")
+        if len(numeric_df.columns) < 2:
+            raise ValueError("Для тепловой карты требуется минимум 2 числовых столбца")
+        corr = numeric_df.corr()
+        im = plt.imshow(corr, cmap="coolwarm", interpolation="nearest", vmin=-1, vmax=1)
+        plt.colorbar(im)
+        plt.xticks(range(len(corr.columns)), corr.columns, rotation=45, ha='right')
+        plt.yticks(range(len(corr.columns)), corr.columns)
+        plt.title("Тепловая карта корреляций", fontsize=14, fontweight='bold')
+        
+        # Добавляем значения корреляций в ячейки
+        for i in range(len(corr.columns)):
+            for j in range(len(corr.columns)):
+                text = plt.text(j, i, f'{corr.iloc[i, j]:.2f}',
+                               ha="center", va="center", color="black", fontsize=9)
             
     elif plot_type == "stacked":
-        # Для stacked area нужны несколько столбцов
+        if not x_column:
+            raise ValueError("Для стекированной диаграммы необходимо указать столбец категорий")
         numeric_cols = df.select_dtypes(include=["number"]).columns
-        if len(numeric_cols) > 1:
-            # Берем первые 5 числовых столбцов
-            cols_to_plot = numeric_cols[:5]
-            plt.stackplot(df.index, [df[col] for col in cols_to_plot], labels=cols_to_plot)
-            plt.legend(loc="upper left")
-            plt.title("Стекированная диаграмма")
-            plt.xlabel("Индекс")
-            plt.ylabel("Значение")
-        else:
-            # Если только один числовой столбец, строим обычный area plot
-            plt.fill_between(df.index, df[column], alpha=0.5)
-            plt.title(f"Зона заполнения: {column}")
-            plt.xlabel("Индекс")
-            plt.ylabel(column)
+        if len(numeric_cols) < 2:
+            raise ValueError("Для стекированной диаграммы требуется минимум 2 числовых столбца")
+        cols_to_plot = numeric_cols[:5]  # Ограничиваем до 5 столбцов
+        grouped = df.groupby(x_column)[cols_to_plot].sum()
+        ax = grouped.plot(kind="bar", stacked=True, figsize=(12, 8))
+        plt.title("Стекированная диаграмма", fontsize=14, fontweight='bold')
+        plt.xlabel(x_column, fontsize=12)
+        plt.ylabel("Значение", fontsize=12)
+        
+        # Добавляем подписи значений
+        for container in ax.containers:
+            ax.bar_label(container, label_type='center', fmt='%.1f', fontsize=8)
+        
+        plt.legend(title="Столбцы", bbox_to_anchor=(1.05, 1), loc='upper left')
+        plt.xticks(rotation=45, ha='right')
+        plt.grid(True, alpha=0.3)
             
     elif plot_type == "hexbin":
-        # Для hexbin нужны два числовых столбца
-        numeric_cols = df.select_dtypes(include=["number"]).columns
-        if len(numeric_cols) >= 2:
-            x_col = numeric_cols[0]
-            plt.hexbin(df[x_col], df[column], gridsize=20, cmap="Blues")
-            plt.colorbar()
-            plt.title(f"Hexbin: {x_col} vs {column}")
-            plt.xlabel(x_col)
-            plt.ylabel(column)
-        else:
-            # Если нет второго числового столбца, используем scatter
-            plt.scatter(df.index, df[column])
-            plt.title(f"Точечная диаграмма: Индекс vs {column}")
-            plt.xlabel("Индекс")
-            plt.ylabel(column)
+        if not x_column or not y_column:
+            raise ValueError("Для hexbin необходимо указать оба столбца: X и Y")
+        hexbin = plt.hexbin(df[x_column], df[y_column], gridsize=20, cmap="Blues")
+        plt.colorbar(hexbin, label='Количество точек')
+        plt.title(f"Hexbin: {x_column} vs {y_column}", fontsize=14, fontweight='bold')
+        plt.xlabel(x_column, fontsize=12)
+        plt.ylabel(y_column, fontsize=12)
+        plt.grid(True, alpha=0.3)
+    
+    # Форматирование больших чисел на осях
+    if plot_type not in ["pie", "heatmap"]:
+        formatter = FuncFormatter(format_large_number)
+        if plot_type not in ["barh", "density", "violin"]:
+            plt.gca().yaxis.set_major_formatter(formatter)
+        if plot_type not in ["histogram", "boxplot", "density", "violin"]:
+            plt.gca().xaxis.set_major_formatter(formatter)
     
     plt.tight_layout()
     
@@ -244,18 +308,22 @@ def create_plot(df, column, plot_type="histogram"):
     if not os.path.exists("tmp"):
         os.makedirs("tmp")
     
-    plot_path = f"tmp/plot_{column}_{plot_type}.png"
-    plt.savefig(plot_path)
+    plot_path = f"tmp/plot_{x_column}_{y_column}_{plot_type}.png"
+    plt.savefig(plot_path, dpi=150, bbox_inches='tight')  # Увеличиваем DPI для лучшего качества
     plt.close()
     
     return plot_path
 
-def create_multiple_plots(df, columns, plot_type="histogram"):
+def create_multiple_plots(df, plots_config):
     """Создание нескольких графиков и возвращение путей к файлам"""
     plot_paths = []
     
-    for column in columns:
-        plot_path = create_plot(df, column, plot_type)
+    for config in plots_config:
+        x_col = config.get('x_column')
+        y_col = config.get('y_column')
+        plot_type = config.get('plot_type')
+        
+        plot_path = create_plot(df, x_col, y_col, plot_type)
         plot_paths.append(plot_path)
     
     return plot_paths

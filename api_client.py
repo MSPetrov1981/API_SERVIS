@@ -39,23 +39,36 @@ def download_file_api(file_id):
     except Exception as e:
         raise e
 
-def get_plot_api(file_id, column, plot_type):
+def get_plot_api(file_id, x_column=None, y_column=None, plot_type="histogram"):
     try:
-        response = requests.get(f"{BASE_URL}/data/plot?file_id={file_id}&column={column}&plot_type={plot_type}")
+        params = {
+            "file_id": file_id,
+            "plot_type": plot_type
+        }
+        
+        if x_column:
+            params["x_column"] = x_column
+        if y_column:
+            params["y_column"] = y_column
+            
+        response = requests.get(f"{BASE_URL}/data/plot", params=params)
         return response
     except Exception as e:
         raise e
 
 def get_plots_api(file_id, columns, plot_type):
     try:
+        # Формируем параметры для нескольких графиков
         params = {
             "file_id": file_id,
             "plot_type": plot_type
         }
-        # Добавляем каждый столбец как отдельный параметр
-        for column in columns:
-            params["columns"] = column
-        response = requests.get(f"{BASE_URL}/data/plots", params=params)
+        
+        # Добавляем столбцы как отдельные параметры
+        for i, column in enumerate(columns):
+            params[f"columns[{i}]"] = column
+            
+        response = requests.get(f"{BASE_URL}/data/plot", params=params)
         return response
     except Exception as e:
         raise e

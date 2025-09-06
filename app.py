@@ -4,6 +4,7 @@ from models import db, UploadedFile, DataStats
 from utils import allowed_file, read_file, calculate_stats, clean_dataframe, create_plot
 from config import Config
 import io
+import pandas as pd
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -102,25 +103,59 @@ def clean_data():
 
 @app.route("/data/plot", methods=["GET"])
 def plot_data():
-    file_id = request.args.get("file_id")
-    column = request.args.get("column")
-    plot_type = request.args.get("plot_type", "histogram")
+    try:
+        file_id = request.args.get("file_id")
+        x_column = request.args.get("x_column")
+        y_column = request.args.get("y_column")
+        plot_type = request.args.get("plot_type", "histogram")
     
-    if not file_id or not column:
-        raise BadRequest("Параметры file_id и column обязательны")
+        if not file_id:
+          raise BadRequest("Параметр file_id обязателен")
     
-    file_record = UploadedFile.query.get(file_id)
-    if not file_record:
-        raise BadRequest("Файл не найден")
+        file_record = UploadedFile.query.get(file_id)
+        if not file_record:
+          raise BadRequest("Файл не найден")
     
-    df = read_file(file_record.data, file_record.filename)
-    if column not in df.columns:
-        raise BadRequest("Столбец не найден в данных")
+        df = read_file(file_record.data, file_record.filename)
+
+    # Проверяем наличие столбцов в данных
+        if x_column and x_column not in df.columns:
+          raise BadRequest(f"Столбец {x_column} не найден в данных")
+    
+        if y_column and y_column not in df.columns:
+          raise BadRequest(f"Столбец {y_column} не найден в данных")
+    
+    # Для графика плотности проверяем, что столбец числовой
+        if plot_type == "density" and y_column:
+          if not pd.api.types.is_numeric_dtype(df[y_column]):
+
+            raise BadRequest (f"Для графика плотности столбец {y_column} должен быть числовым")
+     # Для графиков, требующих числовых данных, проверяем тип столбца
+        numeric_plots = ["histogram", "boxplot", "scatter", "line", "area", 
+                         "density", "violin", "heatmap", "hexbin"]
+        if plot_type in numeric_plots and y_column:
+            if not pd.api.types.is_numeric_dtype(df[y_column]):
+                raise BadRequest(f"Для {plot_type} столбец {y_column} должен быть числовым")
+        
+        if plot_type in ["scatter", "line", "area", "hexbin"] and x_column:
+            if not pd.api.types.is_numeric_dtype(df[x_column]):
+                raise BadRequest(f"Для {plot_type} столбец {x_column} должен быть числовым")
+              
+
     
     # Построение графика
-    plot_path = create_plot(df, column, plot_type)
+        plot_path = create_plot(df, x_column, y_column, plot_type)
     
-    return send_file(plot_path, mimetype="image/png")
+        return send_file(plot_path, mimetype="image/png")
+    
+    except BadRequest as e:
+        return jsonify(error=str(e)), 400
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    except Exception as e:
+        app.logger.error(f"Ошибка при построении графика: {str(e)}")
+        return jsonify(error="Внутренняя ошибка при построении графика"), 500
+
 
 @app.route("/files", methods=["GET"])
 def list_files():
