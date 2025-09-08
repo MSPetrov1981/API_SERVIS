@@ -305,7 +305,7 @@ class PlotTab:
                         return
                     
                     # Проверяем, является ли ответ изображением
-                    if response.headers.get('Content-Type', '').startswith('image/'):
+                    if response.headers.get("Content-Type", "").startswith("image/"):
                         # Сохраняем изображение во временный файл
                         with tempfile.NamedTemporaryFile(delete=False, suffix=".png") as tmp:
                             tmp.write(response.content)
@@ -394,7 +394,7 @@ class PlotTab:
                         # Пытаемся прочитать JSON с ошибкой
                         try:
                             error_data = response.json()
-                            error_msg = error_data.get('error', 'Неизвестная ошибка сервера')
+                            error_msg = error_data.get("error", "Неизвестная ошибка сервера")
                         except:
                             error_msg = response.text[:200]  # Берем первые 200 символов текста ответа
                         show_error("Ошибка", f"Сервер вернул не изображение: {error_msg}")
@@ -402,7 +402,7 @@ class PlotTab:
                     # Пытаемся прочитать JSON с ошибкой
                     try:
                         error_data = response.json()
-                        error_msg = error_data.get('error', 'Неизвестная ошибка сервера')
+                        error_msg = error_data.get("error", "Неизвестная ошибка сервера")
                     except:
                         error_msg = response.text[:200]  # Берем первые 200 символов текста ответа
                     show_error("Ошибка", f"Ошибка сервера (код {response.status_code}): {error_msg}")

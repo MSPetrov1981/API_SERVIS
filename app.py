@@ -74,7 +74,7 @@ def clean_data():
     if not file_record:
         raise BadRequest("Файл не найден")
 
-    original_extension = file_record.filename.rsplit('.', 1)[1].lower() 
+    original_extension = file_record.filename.rsplit(".", 1)[1].lower() 
     
     try:
         df = read_file(file_record.data, file_record.filename)
