@@ -1,3 +1,4 @@
+# api_client.py - обновление путей API
 import requests
 import json
 import os
@@ -27,7 +28,7 @@ def refresh_access_token():
     
     try:
         response = requests.post(
-            f"{BASE_URL}/refresh",
+            f"{BASE_URL}/auth/refresh",
             headers={"Authorization": f"Bearer {refresh_token}"}
         )
         
@@ -69,7 +70,7 @@ def register_api(username, email, password):
             "email": email,
             "password": password
         }
-        response = requests.post(f"{BASE_URL}/register", json=data)
+        response = requests.post(f"{BASE_URL}/auth/register", json=data)
         print(f"Register response: {response.status_code} {response.text}")  # Отладочная информация
 
         return response
@@ -83,7 +84,7 @@ def login_api(username, password):
             "username": username,
             "password": password
         }
-        response = requests.post(f"{BASE_URL}/login", json=data)
+        response = requests.post(f"{BASE_URL}/auth/login", json=data)
         
         if response.status_code == 200:
             data = response.json()
@@ -98,7 +99,7 @@ def login_api(username, password):
 def logout_api():
     try:
         response = make_authenticated_request(
-            requests.post, f"{BASE_URL}/logout"
+            requests.post, f"{BASE_URL}/auth/logout"
         )
         
         if response.status_code == 200:
@@ -111,7 +112,7 @@ def logout_api():
 def get_current_user_api():
     try:
         response = make_authenticated_request(
-            requests.get, f"{BASE_URL}/me"
+            requests.get, f"{BASE_URL}/auth/me"
         )
         return response
     except Exception as e:
@@ -122,7 +123,7 @@ def upload_file_api(file_path):
         with open(file_path, "rb") as f:
             files = {"file":(os.path.basename(file_path), f)}
             response = make_authenticated_request(
-                requests.post, f"{BASE_URL}/upload", files=files
+                requests.post, f"{BASE_URL}/files/upload", files=files
             )
         return response
     except Exception as e:
@@ -165,7 +166,7 @@ def clean_data_api(file_id):
 def download_file_api(file_id):
     try:
         response = make_authenticated_request(
-            requests.get, f"{BASE_URL}/download/{file_id}"
+            requests.get, f"{BASE_URL}/files/download/{file_id}"
         )
         return response
     except Exception as e:

@@ -25,7 +25,7 @@ class User(db.Model):
             'id': self.id,
             'username': self.username,
             'email': self.email,
-            'created_at': self.created_at.isoformat(),
+            'created_at': self.created_at.isoformat() if self.created_at else None,
             'is_admin': self.is_admin
         }
 
@@ -47,6 +47,14 @@ class DataStats(db.Model):
     file_id = db.Column(db.Integer, db.ForeignKey("uploaded_file.id"))
     stats = db.Column(db.JSON, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'file_id': self.file_id,
+            'stats': self.stats,
+            'created_at': self.created_at.isoformat() if self.created_at else None
+        }
 
 
 class UserSession(db.Model):
