@@ -1,5 +1,4 @@
 from flask_restx import Api, Namespace, Resource, fields
-#from flask.json import JSONEncoder
 import json
 from datetime import datetime
 from flask import Flask, request, jsonify, send_file
@@ -12,10 +11,18 @@ from config import Config
 from flask_jwt_extended import (
     JWTManager, jwt_required, create_access_token, create_refresh_token,
     get_jwt_identity, get_jwt)
-
 import io
 import pandas as pd
 from datetime import datetime, timedelta
+import hashlib
+import functools
+import time
+
+# Кэш для хранения результатов
+stats_cache = {}
+clean_cache = {}
+plot_cache = {}
+CACHE_EXPIRY = 3600  # 1 час в секундах
 
 class CustomJSONEncoder(json.JSONEncoder):
     def default(self, obj):
@@ -23,17 +30,39 @@ class CustomJSONEncoder(json.JSONEncoder):
             return obj.isoformat()
         return super(CustomJSONEncoder, self).default(obj)
 
-
-
 app = Flask(__name__)
 app.json_encoder = CustomJSONEncoder
 app.config.from_object(Config)
-#app.config.from_object(Config)
-
 
 db.init_app(app)
 bcrypt.init_app(app)
 jwt = JWTManager(app)
+
+# Декоратор для кэширования результатов
+def cache_response(cache_dict, expiry=CACHE_EXPIRY):
+    def decorator(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            # Генерируем ключ кэша на основе аргументов функции
+            key_parts = [func.__name__] + [str(arg) for arg in args] + [f"{k}={v}" for k, v in kwargs.items()]
+            cache_key = hashlib.md5("_".join(key_parts).encode()).hexdigest()
+            
+            # Проверяем, есть ли результат в кэше и не истек ли он
+            if cache_key in cache_dict:
+                cached_data, timestamp = cache_dict[cache_key]
+                if time.time() - timestamp < expiry:
+                    print(f"Returning cached result for {func.__name__}")
+                    return cached_data
+            
+            # Вызываем оригинальную функцию
+            result = func(*args, **kwargs)
+            
+            # Сохраняем результат в кэш
+            cache_dict[cache_key] = (result, time.time())
+            
+            return result
+        return wrapper
+    return decorator
 
 # Инициализация Flask-RESTx API
 api = Api(app, 
@@ -116,7 +145,6 @@ api.add_namespace(auth_ns)
 api.add_namespace(files_ns)
 api.add_namespace(data_ns)
 
-
 # Эндпоинты аутентификации
 @auth_ns.route('/register')
 class Register(Resource):
@@ -156,7 +184,6 @@ class Register(Resource):
             
         except Exception as e:
             return {"error": str(e)}, 500
-
 
 # Аутентификация пользователя
 @auth_ns.route('/login')
@@ -207,8 +234,6 @@ class Login(Resource):
             
         except Exception as e:
             return {"error": str(e)}, 500
-        
-
 
 # Обновление токена
 @auth_ns.route('/refresh')
@@ -297,7 +322,6 @@ class CurrentUser(Resource):
         except Exception as e:
             return {"error": str(e)}, 500
 
-
 # Эндпоинт для очистки данных
 @data_ns.route('/clean')
 class Clean(Resource):
@@ -309,6 +333,7 @@ class Clean(Resource):
     @data_ns.response(403, 'Доступ запрещен')
     @data_ns.response(404, 'Файл не найден')
     @data_ns.response(500, 'Внутренняя ошибка сервера')
+    @cache_response(clean_cache)
     def get(self):
         """Очистка данных в файле"""
         try:
@@ -387,7 +412,7 @@ class Plot(Resource):
     @data_ns.response(403, 'Доступ запрещен')
     @data_ns.response(404, 'Файл не найден')
     @data_ns.response(500, 'Внутренняя ошибка сервера')
-    def get(self):
+    def get(self):  # Убрали декоратор cache_response
         """Генерация графика по данным"""
         try:
             current_user_id = int(get_jwt_identity())
@@ -411,18 +436,20 @@ class Plot(Resource):
             # Читаем файл
             df = read_file(file_record.data, file_record.filename)
             
-            # Генерируем график
-            plot_path = create_plot(df, x_column, y_column, plot_type)
+            # Генерируем график и получаем байты изображения
+            image_bytes = create_plot(df, x_column, y_column, plot_type)
             
-            # Отправляем файл с графиком
-            return send_file(plot_path, mimetype='image/png')
+            # Создаем ответ с байтами изображения
+            return send_file(
+                io.BytesIO(image_bytes),
+                mimetype='image/png',
+                as_attachment=False
+            )
             
         except ValueError as e:
             return {"error": str(e)}, 400
         except Exception as e:
             return {"error": str(e)}, 500
-
-
 
 # Вспомогательная функция для проверки прав доступа к файлу
 def check_file_access(user_id, file_id, require_owner=False):
@@ -602,7 +629,6 @@ class Download(Resource):
         except Exception as e:
             return {"error": str(e)}, 500
 
-
 # Модифицируем эндпоинт получения статистики
 # Эндпоинты для работы с данными
 @data_ns.route('/stats')
@@ -615,6 +641,7 @@ class Stats(Resource):
     @data_ns.response(403, 'Доступ запрещен')
     @data_ns.response(404, 'Файл не найден')
     @data_ns.response(500, 'Внутренняя ошибка сервера')
+    @cache_response(stats_cache)
     def get(self):
         """Получение статистики по файлу"""
         try:
@@ -652,15 +679,39 @@ class Stats(Resource):
         except Exception as e:
             return {"error": str(e)}, 500
 
-
-
-
 # Добавляем обработчик для проверки отозванных токенов
 @jwt.token_in_blocklist_loader
 def check_if_token_revoked(jwt_header, jwt_payload):
     jti = jwt_payload["jti"]
     session = UserSession.query.filter_by(token=jti).first()
     return session and session.is_revoked
+
+# Эндпоинт для очистки кэша (только для администраторов)
+@data_ns.route('/clear_cache')
+class ClearCache(Resource):
+    @jwt_required()
+    @data_ns.doc(security='Bearer Auth')
+    @data_ns.response(200, 'Кэш очищен')
+    @data_ns.response(403, 'Доступ запрещен')
+    @data_ns.response(500, 'Внутренняя ошибка сервера')
+    def post(self):
+        """Очистка кэша сервера"""
+        try:
+            current_user_id = int(get_jwt_identity())
+            user = User.query.get(current_user_id)
+            
+            if not user or not user.is_admin:
+                return {"error": "Только администраторы могут очищать кэш"}, 403
+            
+            # Очищаем кэш
+            stats_cache.clear()
+            clean_cache.clear()
+            plot_cache.clear()
+            
+            return {"message": "Кэш успешно очищен"}, 200
+            
+        except Exception as e:
+            return {"error": str(e)}, 500
 
 if __name__ == "__main__":
     with app.app_context():

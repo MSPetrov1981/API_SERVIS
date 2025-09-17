@@ -1,13 +1,19 @@
-# api_client.py - обновление путей API
 import requests
 import json
 import os
+import hashlib
+import pickle
 
 BASE_URL = "http://localhost:5000"
 
 # Глобальные переменные для хранения токенов
 access_token = None
 refresh_token = None
+
+# Кэш для хранения результатов
+stats_cache = {}
+clean_cache = {}
+plot_cache = {}
 
 def set_tokens(new_access_token, new_refresh_token):
     global access_token, refresh_token
@@ -147,18 +153,52 @@ def get_files_api():
 
 def get_stats_api(file_id):
     try:
+        # Генерируем ключ для кэша
+        cache_key = hashlib.md5(f"stats_{file_id}".encode()).hexdigest()
+        
+        # Проверяем, есть ли результат в кэше
+        if cache_key in stats_cache:
+            print(f"Returning cached stats for file {file_id}")
+            from requests.models import Response
+            cached_response = Response()
+            cached_response.status_code = 200
+            cached_response._content = json.dumps(stats_cache[cache_key]).encode()
+            return cached_response
+        
         response = make_authenticated_request(
             requests.get, f"{BASE_URL}/data/stats?file_id={file_id}"
         )
+        
+        # Сохраняем результат в кэш, если запрос успешен
+        if response.status_code == 200:
+            stats_cache[cache_key] = response.json()
+        
         return response
     except Exception as e:
         raise e
 
 def clean_data_api(file_id):
     try:
+        # Генерируем ключ для кэша
+        cache_key = hashlib.md5(f"clean_{file_id}".encode()).hexdigest()
+        
+        # Проверяем, есть ли результат в кэше
+        if cache_key in clean_cache:
+            print(f"Returning cached clean result for file {file_id}")
+            from requests.models import Response
+            cached_response = Response()
+            cached_response.status_code = 200
+            cached_response._content = json.dumps(clean_cache[cache_key]).encode()
+            return cached_response
+        
         response = make_authenticated_request(
             requests.get, f"{BASE_URL}/data/clean?file_id={file_id}"
         )
+        
+        # Сохраняем результат в кэш, если запрос успешен
+        if response.status_code == 200:
+            clean_cache[cache_key] = response.json()
+        
         return response
     except Exception as e:
         raise e
@@ -174,6 +214,20 @@ def download_file_api(file_id):
 
 def get_plot_api(file_id, x_column=None, y_column=None, plot_type="histogram"):
     try:
+        # Генерируем ключ для кэша
+        params_str = f"plot_{file_id}_{x_column}_{y_column}_{plot_type}"
+        cache_key = hashlib.md5(params_str.encode()).hexdigest()
+        
+        # Проверяем, есть ли результат в кэше
+        if cache_key in plot_cache:
+            print(f"Returning cached plot for {params_str}")
+            from requests.models import Response
+            cached_response = Response()
+            cached_response.status_code = 200
+            cached_response._content = plot_cache[cache_key]
+            cached_response.headers['Content-Type'] = 'image/png'
+            return cached_response
+        
         params = {
             "file_id": file_id,
             "plot_type": plot_type
@@ -187,6 +241,11 @@ def get_plot_api(file_id, x_column=None, y_column=None, plot_type="histogram"):
         response = make_authenticated_request(
             requests.get, f"{BASE_URL}/data/plot", params=params
         )
+        
+        # Сохраняем результат в кэш, если запрос успешен
+        if response.status_code == 200 and response.content:
+            plot_cache[cache_key] = response.content
+        
         return response
     except Exception as e:
         raise e
@@ -200,3 +259,40 @@ def update_file_access_api(file_id, is_public):
         return response
     except Exception as e:
         raise e
+
+# Функция для очистки кэша
+def clear_cache():
+    global stats_cache, clean_cache, plot_cache
+    stats_cache = {}
+    clean_cache = {}
+    plot_cache = {}
+    print("Cache cleared")
+
+# Функция для сохранения кэша на диск
+def save_cache_to_disk():
+    cache_data = {
+        'stats_cache': stats_cache,
+        'clean_cache': clean_cache,
+        'plot_cache': plot_cache
+    }
+    
+    with open('api_cache.pkl', 'wb') as f:
+        pickle.dump(cache_data, f)
+    
+    print("Cache saved to disk")
+
+# Функция для загрузки кэша с диска
+def load_cache_from_disk():
+    global stats_cache, clean_cache, plot_cache
+    
+    try:
+        with open('api_cache.pkl', 'rb') as f:
+            cache_data = pickle.load(f)
+        
+        stats_cache = cache_data.get('stats_cache', {})
+        clean_cache = cache_data.get('clean_cache', {})
+        plot_cache = cache_data.get('plot_cache', {})
+        
+        print("Cache loaded from disk")
+    except FileNotFoundError:
+        print("No cache file found")

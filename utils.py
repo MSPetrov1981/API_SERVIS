@@ -6,12 +6,17 @@ matplotlib.use("Agg")  # Используем бэкенд, не требующ�
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.ticker import FuncFormatter
+import hashlib
+import functools
+import time
 
+# Кэш для хранения результатов графиков
+plot_cache = {}
+CACHE_EXPIRY = 3600  # 1 час в секундах
 
 def allowed_file(filename):
     return "." in filename and \
            filename.rsplit(".", 1)[1].lower() in {"csv", "xlsx", "xls"}
-
 
 def read_file(file_data, filename):
     extension = filename.rsplit(".", 1)[1].lower()
@@ -24,7 +29,6 @@ def read_file(file_data, filename):
             return pd.read_excel(io.BytesIO(file_data), engine="xlrd")
     except Exception as e:
         raise ValueError(f"Ошибка при чтении файла {filename}: {str(e)}")
-    
 
 def read_file_from_response(response, filename):
     """Чтение файла из ответа API"""
@@ -39,7 +43,6 @@ def read_file_from_response(response, filename):
     else:
         raise ValueError("Неподдерживаемый формат файла")
 
-
 def calculate_stats(df):
     numeric_df = df.select_dtypes(include=["number"])
     stats = {
@@ -48,7 +51,6 @@ def calculate_stats(df):
         "correlation": numeric_df.corr().to_dict()
     }
     return stats
-
 
 def clean_dataframe(df):
     # Сохраняем исходное количество строк
@@ -95,7 +97,6 @@ def clean_dataframe(df):
     
     return df_cleaned, stats
 
-
 def format_large_number(x, pos):
     """Форматирование больших чисел для подписей на графиках"""
     if x >= 1e6:
@@ -105,7 +106,31 @@ def format_large_number(x, pos):
     else:
         return f"{x:.0f}"
 
+# Декоратор для кэширования результатов графиков
+def cache_plot_result(func):
+    @functools.wraps(func)
+    def wrapper(df, x_column, y_column, plot_type="histogram"):
+        # Генерируем ключ кэша на основе параметров
+        params_str = f"{hashlib.md5(pd.util.hash_pandas_object(df).values.tobytes()).hexdigest()}_{x_column}_{y_column}_{plot_type}"
+        cache_key = hashlib.md5(params_str.encode()).hexdigest()
+        
+        # Проверяем, есть ли результат в кэше и не истек ли он
+        if cache_key in plot_cache:
+            cached_data, timestamp = plot_cache[cache_key]
+            if time.time() - timestamp < CACHE_EXPIRY:
+                print(f"Returning cached plot for {plot_type}")
+                return cached_data
+        
+        # Вызываем оригинальную функцию
+        result = func(df, x_column, y_column, plot_type)
+        
+        # Сохраняем результат в кэш
+        plot_cache[cache_key] = (result, time.time())
+        
+        return result
+    return wrapper
 
+@cache_plot_result
 def create_plot(df, x_column, y_column, plot_type="histogram"):
     plt.figure(figsize=(12, 8))  # Увеличиваем размер для лучшей читаемости
 
@@ -137,7 +162,7 @@ def create_plot(df, x_column, y_column, plot_type="histogram"):
         
         # Добавляем подписи для выбросов и квартилей
         stats = df[y_column].describe()
-        plt.text(0.7, 0.9, f"Медиана: {stats["50%"]:.2f}", 
+        plt.text(0.7, 0.9, f"Медиана: {stats['50%']:.2f}", 
                 transform=plt.gca().transAxes, 
                 bbox=dict(boxstyle="round", facecolor="wheat", alpha=0.5))
         
@@ -319,15 +344,27 @@ def create_plot(df, x_column, y_column, plot_type="histogram"):
     plt.tight_layout()
     
     # Сохраняем график во временный файл
-    if not os.path.exists("tmp"):
-        os.makedirs("tmp")
+    #if not os.path.exists("tmp"):
+    #    os.makedirs("tmp")
+
+
+       # Сохраняем график в буфер байтов вместо файла
+    buffer = io.BytesIO()
+    plt.savefig(buffer, format='png', dpi=150, bbox_inches="tight")
+    buffer.seek(0)
+    image_bytes = buffer.getvalue()
+    buffer.close()
+    plt.close()
+    
+    return image_bytes
+
+
     
     plot_path = f"tmp/plot_{x_column}_{y_column}_{plot_type}.png"
     plt.savefig(plot_path, dpi=150, bbox_inches="tight")  # Увеличиваем DPI для лучшего качества
     plt.close()
     
     return plot_path
-
 
 def create_multiple_plots(df, plots_config):
     """Создание нескольких графиков и возвращение путей к файлам"""
@@ -342,3 +379,9 @@ def create_multiple_plots(df, plots_config):
         plot_paths.append(plot_path)
     
     return plot_paths
+
+# Функция для очистки кэша графиков
+def clear_plot_cache():
+    global plot_cache
+    plot_cache = {}
+    print("Plot cache cleared")
