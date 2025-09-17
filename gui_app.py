@@ -303,7 +303,69 @@ class AnalyticsApp:
                 show_error("Ошибка", response.json().get('error', 'Ошибка загрузки'))
         except Exception as e:
             show_error("Ошибка", f"Не удалось загрузить файл: {str(e)}")
-    
+
+    def load_files(self):
+        """Загрузка списка файлов с сервера"""
+        if not self.current_user:
+            print("Пользователь не авторизован")
+            return
+        
+        try:
+            response = get_files_api()
+            print(f"Status code: {response.status_code}")  # Отладочная информация
+            if response.status_code == 200:
+                files = response.json()
+                self.all_files = files
+                self.total_files = len(files)
+                
+                self.display_files_page()
+                print(f"Files received: {files}")  # Отладочная информация
+
+                # Очищаем таблицу
+                for item in self.files_tree.get_children():
+                    self.files_tree.delete(item)
+                
+                # Заполняем таблицу
+                for i, file in enumerate(files):
+                    # Определяем тег в зависимости от владельца
+                    tags = ("evenrow",)
+                    if i %2 == 0:
+                        tags = ("evenrow",)
+                    
+                    else:
+                        tags = ('oddrow',)
+                    
+                    self.files_tree.insert("", "end", values=(
+                        file['id'], 
+                        file['filename'], 
+                        file['uploaded_at'],
+                        "Вы" if file.get('is_owner', False) else "Другой пользователь",
+                        "Да" if file.get('is_public', False) else "Нет"
+                    ), tags=tags)
+                
+                # Обновляем комбо-боксы
+                file_options = [f"{f['id']}: {f['filename']}" for f in files]
+                self.stats_file_combo['values'] = file_options
+                self.clean_file_combo['values'] = file_options
+                self.view_file_combo['values'] = file_options
+                
+                # Обновляем комбо-бокс в plot_tab
+                self.plot_tab.update_file_options(file_options)
+                
+                if file_options:
+                    self.stats_file_combo.current(0)
+                    self.clean_file_combo.current(0)
+                    self.view_file_combo.current(0)
+            else:
+                print(f"Error response: {response.text}")  # Отладочная информация
+                show_error("Ошибка", "Не удалось загрузить список файлов")
+        except Exception as e:
+            print(f"Exception in load_files: {str(e)}")  # Отладочная информация
+            show_error("Ошибка", f"Не удалось загрузить список файлов: {str(e)}")
+
+
+
+
     def init_files_tab(self):
         # Список файлов
         ttk.Button(self.files_frame, text="Обновить список", 
@@ -331,8 +393,71 @@ class AnalyticsApp:
         self.files_tree.configure(yscrollcommand=scrollbar.set)
         scrollbar.pack(side="right", fill="y")
         
+          
+# Добавляем пагинацию
+        pagination_frame = ttk.Frame(self.files_frame)
+        pagination_frame.pack(pady=5)
+    
+        self.files_page = 1
+        self.files_per_page = 10
+        self.total_files = 0
+    
+        ttk.Button(pagination_frame, text="←", width=3, 
+                   command=lambda: self.change_files_page(-1)).pack(side=tk.LEFT, padx=2)
+    
+        self.page_label = ttk.Label(pagination_frame, text="Страница 1")
+        self.page_label.pack(side=tk.LEFT, padx=5)
+    
+        ttk.Button(pagination_frame, text="→", width=3, 
+                   command=lambda: self.change_files_page(1)).pack(side=tk.LEFT, padx=2)
+    
+    # Выбор количества файлов на странице
+        ttk.Label(pagination_frame, text="Файлов на странице:").pack(side=tk.LEFT, padx=5)
+        self.per_page_var = tk.StringVar(value="10")
+        per_page_combo = ttk.Combobox(pagination_frame, textvariable=self.per_page_var, 
+                                     values=["5", "10", "20", "50"], width=5, state="readonly")
+        per_page_combo.pack(side=tk.LEFT, padx=5)
+        per_page_combo.bind("<<ComboboxSelected>>", self.change_per_page)
+
+    def change_files_page(self, direction):
+        new_page = self.files_page + direction
+        total_pages = max(1, (self.total_files + self.files_per_page - 1) // self.files_per_page)
+    
+        if 1 <= new_page <= total_pages:
+            self.files_page = new_page
+            self.display_files_page()
+
+    def change_per_page(self, event):
+        self.files_per_page = int(self.per_page_var.get())
+        self.files_page = 1
+        self.display_files_page()
+
+    def display_files_page(self):
+    # Очищаем таблицу
+        for item in self.files_tree.get_children():
+         self.files_tree.delete(item)
+    
+    # Вычисляем начальный и конечный индекс
+        start_idx = (self.files_page - 1) * self.files_per_page
+        end_idx = min(start_idx + self.files_per_page, self.total_files)
+    
+    # Заполняем таблицу файлами для текущей страницы
+        for i, file in enumerate(self.all_files[start_idx:end_idx]):
+            tags = ("evenrow",) if (start_idx + i) % 2 == 0 else ("oddrow",)
+        
+            self.files_tree.insert("", "end", values=(
+            file['id'], 
+            file['filename'], 
+            file['uploaded_at'],
+            "Вы" if file.get('is_owner', False) else "Другой пользователь",
+            "Да" if file.get('is_public', False) else "Нет"
+        ), tags=tags)
+    
+    # Обновляем информацию о странице
+        total_pages = max(1, (self.total_files + self.files_per_page - 1) // self.files_per_page)
+        self.page_label.config(text=f"Страница {self.files_page} из {total_pages}")   
         # Контекстное меню для управления доступом
-        self.setup_context_menu()
+       # self.setup_context_menu()
     
     def setup_context_menu(self):
         """Настройка контекстного меню для управления доступом к файлам"""
@@ -384,93 +509,6 @@ class AnalyticsApp:
         except Exception as e:
             show_error("Ошибка", f"Не удалось изменить доступ: {str(e)}")
     
-    def load_files(self):
-        """Загрузка списка файлов с сервера"""
-        if not self.current_user:
-            print("Пользователь не авторизован")
-            return
-        
-        try:
-            response = get_files_api()
-            print(f"Status code: {response.status_code}")  # Отладочная информация
-            if response.status_code == 200:
-                files = response.json()
-                print(f"Files received: {files}")  # Отладочная информация
-                # Очищаем таблицу
-                for item in self.files_tree.get_children():
-                    self.files_tree.delete(item)
-                
-                # Заполняем таблицу
-                for i, file in enumerate(files):
-                    # Определяем тег в зависимости от владельца
-                    tags = ("evenrow",)
-                    if i %2 == 0:
-                        tags = ("evenrow",)
-                    
-                    else:
-                        tags = ('oddrow',)
-                    
-                    self.files_tree.insert("", "end", values=(
-                        file['id'], 
-                        file['filename'], 
-                        file['uploaded_at'],
-                        "Вы" if file.get('is_owner', False) else "Другой пользователь",
-                        "Да" if file.get('is_public', False) else "Нет"
-                    ), tags=tags)
-                
-                # Обновляем комбо-боксы
-                file_options = [f"{f['id']}: {f['filename']}" for f in files]
-                self.stats_file_combo['values'] = file_options
-                self.clean_file_combo['values'] = file_options
-                self.view_file_combo['values'] = file_options
-                
-                # Обновляем комбо-бокс в plot_tab
-                self.plot_tab.update_file_options(file_options)
-                
-                if file_options:
-                    self.stats_file_combo.current(0)
-                    self.clean_file_combo.current(0)
-                    self.view_file_combo.current(0)
-            else:
-                print(f"Error response: {response.text}")  # Отладочная информация
-                show_error("Ошибка", "Не удалось загрузить список файлов")
-        except Exception as e:
-            print(f"Exception in load_files: {str(e)}")  # Отладочная информация
-            show_error("Ошибка", f"Не удалось загрузить список файлов: {str(e)}")
-    
-    def init_view_tab(self):
-        """Инициализация вкладки для просмотра данных"""
-        ttk.Label(self.view_frame, text="Выберите файл для просмотра:").pack(pady=5)
-        
-        self.view_file_var = tk.StringVar()
-        self.view_file_combo = ttk.Combobox(self.view_frame, 
-                                           textvariable=self.view_file_var, 
-                                           state="readonly")
-        self.view_file_combo.pack(pady=5)
-        
-        ttk.Button(self.view_frame, text="Загрузить данные", 
-                  command=self.load_data).pack(pady=5)
-        
-        # Таблица для отображения данных
-        self.data_tree = ttk.Treeview(self.view_frame, height=20)
-        
-        # Настраиваем теги для чередования цветов
-        self.data_tree.tag_configure('evenrow', background='#f0f0f0')
-        self.data_tree.tag_configure('oddrow', background='white')
-        
-        self.data_tree.pack(pady=5, padx=10, fill='both', expand=True)
-        
-        # Полосы прокрутки
-        v_scrollbar = ttk.Scrollbar(self.view_frame, orient="vertical", 
-                                   command=self.data_tree.yview)
-        h_scrollbar = ttk.Scrollbar(self.view_frame, orient="horizontal", 
-                                   command=self.data_tree.xview)
-        self.data_tree.configure(yscrollcommand=v_scrollbar.set, 
-                                xscrollcommand=h_scrollbar.set)
-        
-        v_scrollbar.pack(side="right", fill="y")
-        h_scrollbar.pack(side="bottom", fill="x")
-    
     def load_data(self):
         """Загрузка и отображение данных выбранного файла"""
         if not self.current_user:
@@ -502,7 +540,9 @@ class AnalyticsApp:
                 else:
                     show_error("Ошибка", "Неподдерживаемый формат файла")
                     return
-                
+                self.current_df = df
+                self.data_page = 1
+                self.display_data_page()
                 # Очищаем таблицу
                 for item in self.data_tree.get_children():
                     self.data_tree.delete(item)
@@ -528,6 +568,102 @@ class AnalyticsApp:
         except Exception as e:
             show_error("Ошибка", f"Не удалось загрузить данные: {str(e)}")
     
+    def init_view_tab(self):
+        """Инициализация вкладки для просмотра данных"""
+        ttk.Label(self.view_frame, text="Выберите файл для просмотра:").pack(pady=5)
+        
+        self.view_file_var = tk.StringVar()
+        self.view_file_combo = ttk.Combobox(self.view_frame, 
+                                           textvariable=self.view_file_var, 
+                                           state="readonly")
+        self.view_file_combo.pack(pady=5)
+        
+        ttk.Button(self.view_frame, text="Загрузить данные", 
+                  command=self.load_data).pack(pady=5)
+        
+        # Таблица для отображения данных
+        self.data_tree = ttk.Treeview(self.view_frame, height=20)
+        
+        # Добавляем пагинацию для данных
+        data_pagination_frame = ttk.Frame(self.view_frame)
+        data_pagination_frame.pack(pady=5)
+    
+        self.data_page = 1
+        self.rows_per_page = 50
+        self.rows_per_page_var = tk.StringVar(value="50")
+    
+        ttk.Button(data_pagination_frame, text="←", width=3, 
+                  command=lambda: self.change_data_page(-1)).pack(side=tk.LEFT, padx=2)
+    
+        self.data_page_label = ttk.Label(data_pagination_frame, text="Страница 1")
+        self.data_page_label.pack(side=tk.LEFT, padx=5)
+    
+        ttk.Button(data_pagination_frame, text="→", width=3, 
+                  command=lambda: self.change_data_page(1)).pack(side=tk.LEFT, padx=2)
+    
+        # Выбор количества строк на странице
+        ttk.Label(data_pagination_frame, text="Строк на странице:").pack(side=tk.LEFT, padx=5)
+        rows_combo = ttk.Combobox(data_pagination_frame, textvariable=self.rows_per_page_var, 
+                                 values=["20", "50", "100", "200"], width=5, state="readonly")
+        rows_combo.pack(side=tk.LEFT, padx=5)
+        rows_combo.bind("<<ComboboxSelected>>", self.change_rows_per_page)
+
+        # Настраиваем теги для чередования цветов
+        self.data_tree.tag_configure('evenrow', background='#f0f0f0')
+        self.data_tree.tag_configure('oddrow', background='white')
+        
+        self.data_tree.pack(pady=5, padx=10, fill='both', expand=True)
+        
+        # Полосы прокрутки
+        v_scrollbar = ttk.Scrollbar(self.view_frame, orient="vertical", 
+                                   command=self.data_tree.yview)
+        h_scrollbar = ttk.Scrollbar(self.view_frame, orient="horizontal", 
+                                   command=self.data_tree.xview)
+        self.data_tree.configure(yscrollcommand=v_scrollbar.set, 
+                                xscrollcommand=h_scrollbar.set)
+        
+        v_scrollbar.pack(side="right", fill="y")
+        h_scrollbar.pack(side="bottom", fill="x")
+
+    def change_data_page(self, direction):
+        if not hasattr(self, 'current_df') or self.current_df is None:
+            return
+        
+        new_page = self.data_page + direction
+        total_pages = max(1, (len(self.current_df) + self.rows_per_page - 1) // self.rows_per_page)
+        
+        if 1 <= new_page <= total_pages:
+            self.data_page = new_page
+            self.display_data_page()
+
+    def change_rows_per_page(self, event):
+        self.rows_per_page = int(self.rows_per_page_var.get())
+        self.data_page = 1
+        if hasattr(self, 'current_df') and self.current_df is not None:
+            self.display_data_page()
+
+    def display_data_page(self):
+        # Очищаем таблицу
+        for item in self.data_tree.get_children():
+            self.data_tree.delete(item)
+        
+        # Вычисляем начальный и конечный индекс
+        start_idx = (self.data_page - 1) * self.rows_per_page
+        end_idx = min(start_idx + self.rows_per_page, len(self.current_df))
+        
+        # Заполняем таблицу данными для текущей страницы
+        for i, row in self.current_df.iloc[start_idx:end_idx].iterrows():
+            values = [row[col] for col in self.current_df.columns]
+            tag = "evenrow" if i % 2 == 0 else "oddrow"
+            self.data_tree.insert("", "end", text=i+1, values=values, tags=(tag,))
+        
+        # Обновляем информацию о странице
+        total_pages = max(1, (len(self.current_df) + self.rows_per_page - 1) // self.rows_per_page)
+        self.data_page_label.config(text=f"Страница {self.data_page} из {total_pages}")
+
+    
+
+    
     def init_stats_tab(self):
         """Обновленная инициализация вкладки статистики"""
         ttk.Label(self.stats_frame, text="Выберите файл для анализа:").pack(pady=5)
@@ -545,7 +681,7 @@ class AnalyticsApp:
         self.stats_notebook = ttk.Notebook(self.stats_frame)
         self.stats_notebook.pack(pady=5, padx=10, fill='both', expand=True)
         
-        # Вкладка для средних значений
+        # Вкладка для средних значения
         self.mean_frame = ttk.Frame(self.stats_notebook)
         self.stats_notebook.add(self.mean_frame, text="Средние значения")
         self.init_stats_table(self.mean_frame)
